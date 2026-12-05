@@ -68,6 +68,7 @@ void LoadCommandsAndCvars()
 	g_cvAlwaysSkipWait = CreateConVar("rf2_always_skip_wait", "0", "If nonzero, always skip the Waiting For Players sequence. Great for singleplayer.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 	g_cvEnableAFKManager = CreateConVar("rf2_afk_manager_enabled", "1", "If nonzero, use RF2's AFK manager to kick AFK players.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 	g_cvAFKOnlyKickSurvivors = CreateConVar("rf2_afk_kick_survivors_only", "0", "If nonzero, AFK manager will kick only Survivors", FCVAR_NOTIFY);
+	g_cvAchievementsUI = CreateConVar("rf2_achievements_ui", "1", "If zero, achievements are still tracked but hidden in game.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 	g_cvAFKManagerKickTime = CreateConVar("rf2_afk_kick_time", "210.0", "AFK manager kick time, in seconds.", FCVAR_NOTIFY);
 	g_cvAFKKickAdmins = CreateConVar("rf2_afk_kick_admins", "0", "Whether or not administrators of the server should be kicked by the AFK manager.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 	g_cvSubDifficultyIncrement = CreateConVar("rf2_difficulty_sub_increment", "50.0", "When the difficulty coefficient reaches a multiple of this value, the sub difficulty increases.", FCVAR_NOTIFY);
@@ -1081,6 +1082,9 @@ public Action Command_Achievements(int client, int args)
 		return Plugin_Handled;
 	}
 	
+	if (!g_cvAchievementsUI.BoolValue)
+		return Plugin_Handled;
+	
 	ShowAchievementsMenu(client);
 	return Plugin_Handled;
 }
@@ -2056,7 +2060,8 @@ void ShowCommandsList(int client)
 	SetGlobalTransTarget(client);
 	menu.SetTitle("%t", "CmdListTitle");
 	menu.AddItem("rf2_settings", FormatRSafe("%t", "CmdSettings"));
-	menu.AddItem("rf2_achievements", FormatRSafe("%t", "CmdAchievements"));
+	if (g_cvAchievementsUI.BoolValue)
+		menu.AddItem("rf2_achievements", FormatRSafe("%t", "CmdAchievements"));
 	menu.AddItem("rf2_skipwait", FormatRSafe("%t", "CmdSkipWait"));
 	menu.AddItem("rf2_extend_wait", FormatRSafe("%t", "CmdExtendWait"));
 	menu.AddItem("rf2_discord", FormatRSafe("%t", "CmdDiscord"));

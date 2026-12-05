@@ -4,6 +4,22 @@
 
 
 static int g_Achievement[MAXPLAYERS][MAX_ACHIEVEMENTS];
+static GlobalForward g_fwAchievementProgress;
+
+static void FireAchievementProgress(int client, int achievement)
+{
+	if (!g_fwAchievementProgress)
+		g_fwAchievementProgress = new GlobalForward("RF2_OnAchievementProgress", ET_Ignore, Param_Cell, Param_String, Param_Cell, Param_Cell);
+
+	char name[64];
+	GetAchievementInternalName(achievement, name, sizeof(name));
+	Call_StartForward(g_fwAchievementProgress);
+	Call_PushCell(client);
+	Call_PushString(name);
+	Call_PushCell(g_Achievement[client][achievement]);
+	Call_PushCell(GetAchievementGoal(achievement));
+	Call_Finish();
+}
 
 stock void TriggerAchievement(int client, int achievement)
 {
@@ -21,6 +37,7 @@ stock void TriggerAchievement(int client, int achievement)
 	progress = imin(progress, cap);
 	g_Achievement[client][achievement] = progress;
 	UpdateSQLAchievement(client, achievement, progress);
+	FireAchievementProgress(client, achievement);
 }
 
 void SetAchievementProgress(int client, int achievement, int progress, bool updateDB = true)
@@ -33,6 +50,7 @@ void SetAchievementProgress(int client, int achievement, int progress, bool upda
 	int cap = GetAchievementGoal(achievement);
 	progress = imin(progress, cap);
 	g_Achievement[client][achievement] = progress;
+	FireAchievementProgress(client, achievement);
 
 	if (IsAchievementUnlocked(client, achievement))
 	{
@@ -145,6 +163,14 @@ bool IsAchievementHidden(int achievement)
 
 void OnAchievementUnlocked(int client, int achievement)
 {
+	if (!g_cvAchievementsUI.BoolValue)
+	{
+		if (PlayerHasAllAchievements(client))
+			SetCookieBool(client, g_coEarnedAllAchievements, true);
+		
+		return;
+	}
+	
 	float pos[3];
 	TE_TFParticle("achieved", pos, client, PATTACH_POINT_FOLLOW, "head");
 	EmitSoundToAll(SND_ACHIEVEMENT, client);

@@ -3,6 +3,7 @@
 
 static Database g_hDataBase;
 static bool g_bIsDataBaseCached[MAXPLAYERS];
+static bool g_bMySQL;
 ArrayList g_hObtainedItems[MAXPLAYERS];
 
 void CreateSQL()
@@ -27,6 +28,10 @@ void CreateSQL()
 			return;
 		}
 	}
+
+	char driver[16];
+	base.Driver.GetIdentifier(driver, sizeof(driver));
+	g_bMySQL = StrEqual(driver, "mysql");
 
 	Transaction action = new Transaction();
 	char formatter[1024];
@@ -61,6 +66,23 @@ static void Database_Success(Database db, any data, int numQueries, DBResultSet[
 static void Database_Fail(Database db, any data, int numQueries, const char[] error, int failIndex, any[] queryData)
 {
 	LogError(error);
+}
+
+// MySQL keeps the higher value so a late write from another server can't lower progress
+static void FormatUpsert(char[] buffer, int size, const char[] table, const char[] column, int id, int value)
+{
+	if (g_bMySQL)
+	{
+		FormatEx(buffer, size, "INSERT INTO %s (steamid, %s) VALUES (%d, %d) "
+		... "ON DUPLICATE KEY UPDATE %s = GREATEST(%s, %d);",
+			table, column, id, value, column, column, value);
+	}
+	else
+	{
+		FormatEx(buffer, size, "INSERT INTO %s (steamid, %s) VALUES (%d, %d)"
+		... "ON CONFLICT (steamid) DO UPDATE SET %s = %d WHERE steamid = %d;",
+			table, column, id, value, column, value, id);
+	}
 }
 
 static void Database_FailHandle(Database db, any data, int numQueries, const char[] error, int failIndex, any[] queryData)
@@ -189,7 +211,7 @@ void DataBase_OnDisconnected(int client)
 	}
 
 	Transaction action = new Transaction();
-	char formatter[256];
+	char formatter[256], table[80];
 	char name[64];
 	for (int i = 0; i < MAX_ACHIEVEMENTS; i++)
 	{
@@ -200,9 +222,7 @@ void DataBase_OnDisconnected(int client)
 			continue;
 		}
 
-		FormatEx(formatter, sizeof(formatter), "INSERT INTO %s (steamid, progress) VALUES (%d, %d)"
-		... "ON CONFLICT (steamid) DO UPDATE SET progress = %d WHERE steamid = %d;",
-			name, id, value, value, id);
+		FormatUpsert(formatter, sizeof(formatter), name, "progress", id, value);
 		action.AddQuery(formatter);
 	}
 
@@ -219,9 +239,8 @@ void DataBase_OnDisconnected(int client)
 			continue;
 		}
 
-		FormatEx(formatter, sizeof(formatter), "INSERT INTO ITEM_%s (steamid, obtained) VALUES (%d, 1)"
-		... "ON CONFLICT (steamid) DO UPDATE SET obtained = 1 WHERE steamid = %d;",
-			g_szItemSectionName[i], id, id);
+		FormatEx(table, sizeof(table), "ITEM_%s", g_szItemSectionName[i]);
+		FormatUpsert(formatter, sizeof(formatter), table, "obtained", id, 1);
 
 		action.AddQuery(formatter);
 	}
@@ -251,9 +270,7 @@ void UpdateSQLAchievement(int client, int achievement, int value)
 	char formatter[256];
 	char name[64];
 	GetAchievementInternalName(achievement, name, sizeof(name));
-	FormatEx(formatter, sizeof(formatter), "INSERT INTO %s (steamid, progress) VALUES (%d, %d)"
-		... "ON CONFLICT (steamid) DO UPDATE SET progress = %d WHERE steamid = %d;",
-			name, id, value, value, id);
+	FormatUpsert(formatter, sizeof(formatter), name, "progress", id, value);
 
 	action.AddQuery(formatter);
 	g_hDataBase.Execute(action, _, Database_Fail, _, DBPrio_High);
@@ -278,10 +295,9 @@ void AddItemToSQL(int client, int item)
 	}
 
 	Transaction action = new Transaction();
-	char formatter[256];
-	FormatEx(formatter, sizeof(formatter), "INSERT INTO ITEM_%s (steamid, obtained) VALUES (%d, 1)"
-		... "ON CONFLICT (steamid) DO UPDATE SET obtained = 1 WHERE steamid = %d;",
-			g_szItemSectionName[item], id, id);
+	char formatter[256], table[80];
+	FormatEx(table, sizeof(table), "ITEM_%s", g_szItemSectionName[item]);
+	FormatUpsert(formatter, sizeof(formatter), table, "obtained", id, 1);
 	action.AddQuery(formatter);
 	g_hDataBase.Execute(action, _, Database_Fail, _, DBPrio_High);
 	if (g_hObtainedItems[client] == null)

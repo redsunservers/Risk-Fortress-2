@@ -366,6 +366,7 @@ ConVar g_cvGameResetTime;
 ConVar g_cvAlwaysSkipWait;
 ConVar g_cvEnableAFKManager;
 ConVar g_cvAFKOnlyKickSurvivors;
+ConVar g_cvAchievementsUI;
 ConVar g_cvAFKManagerKickTime;
 ConVar g_cvAFKKickAdmins;
 ConVar g_cvBotsCanBeSurvivor;
