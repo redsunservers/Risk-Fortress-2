@@ -104,6 +104,7 @@ static void Database_RetryClient(Database db, any data, int numQueries, const ch
 
 public void OnClientAuthorized(int client, const char[] auth)
 {
+	ResetAchievementProgress(client);
 	if (!g_hDataBase || IsFakeClient(client))
 	{
 		return;

@@ -67,6 +67,13 @@ void SetAchievementProgress(int client, int achievement, int progress, bool upda
 	}
 }
 
+// Slots are reused; without this a joining player inherits the previous occupant's progress
+void ResetAchievementProgress(int client)
+{
+	for (int i = 0; i < MAX_ACHIEVEMENTS; i++)
+		g_Achievement[client][i] = 0;
+}
+
 int GetAchievementProgress(int client, int achievement)
 {
 	return g_Achievement[client][achievement];
