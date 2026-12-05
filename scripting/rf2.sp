@@ -1671,8 +1671,8 @@ public void OnClientPutInServer(int client)
 				IVision vision = TFBot(client).GetVision();
 				if (vision)
 				{
-					g_hHookIsAbleToSee.HookRaw(Hook_Pre, view_as<Address>(vision), DHook_IsAbleToSee);
-					g_hHookIsAbleToSee.HookRaw(Hook_Post, view_as<Address>(vision), DHook_IsAbleToSeePost);
+					g_hHookIsAbleToSee.HookRaw(Hook_Pre, view_as<Address>(view_as<int>(vision)), DHook_IsAbleToSee);
+					g_hHookIsAbleToSee.HookRaw(Hook_Post, view_as<Address>(view_as<int>(vision)), DHook_IsAbleToSeePost);
 				}
 			}
 		}

@@ -2310,7 +2310,7 @@ public MRESReturn DHook_IsAbleToSee(Address vision, DHookReturn returnVal, DHook
 		if (IsClientInGame(i) && IsFakeClient(i) && !IsSpecBot(i))
 		{
 			IVision botVision = TFBot(i).GetVision();
-			if (view_as<Address>(botVision) == vision)
+			if (view_as<Address>(view_as<int>(botVision)) == vision)
 			{
 				bot = i;
 				break;
@@ -2342,7 +2342,7 @@ public MRESReturn DHook_IsAbleToSee(Address vision, DHookReturn returnVal, DHook
 		float eyePos[3];
 		GetClientEyePosition(bot, eyePos);
 		TR_TraceRayFilter(eyePos, pos, MASK_PLAYERSOLID_BRUSHONLY, RayType_EndPoint, TraceFilter_WallsOnly);
-		returnVal.Value = !TR_DidHit() && view_as<IVision>(vision).IsVisibleEntityNoticed(subject);
+		returnVal.Value = !TR_DidHit() && view_as<IVision>(view_as<int>(vision)).IsVisibleEntityNoticed(subject);
 		GameRules_SetProp("m_bPlayingMannVsMachine", false);
 		return MRES_Supercede;
 	}
@@ -2362,7 +2362,7 @@ public MRESReturn DHook_IsAbleToSeePost(Address vision, DHookReturn returnVal, D
 			if (IsClientInGame(i) && IsFakeClient(i) && !IsSpecBot(i))
 			{
 				IVision botVision = TFBot(i).GetVision();
-				if (view_as<Address>(botVision) == vision)
+				if (view_as<Address>(view_as<int>(botVision)) == vision)
 				{
 					bot = i;
 					break;
