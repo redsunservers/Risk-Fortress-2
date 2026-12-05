@@ -682,6 +682,14 @@ native float RF2_GetGlobalProcCoeff();
  */
 native void RF2_SetGlobalProcCoeff(float value);
 
+/**
+ * Reloads RF2 to start a fresh run, as after a game over.
+ *
+ * @param changeMap		If true, also change to a random Stage 1 map.
+ * @noreturn
+ */
+native void RF2_ReloadPlugin(bool changeMap=true);
+
 /** 
  * Called when a player's fire rate is calculated
  * 
@@ -787,6 +795,32 @@ forward void RF2_OnGracePeriodStart();
 // Called when the grace period has ended.
 forward void RF2_OnGracePeriodEnd();
 
+/**
+ * Called before RF2 changes the map (next stage, Underworld, final area or forced map).
+ *
+ * @param map		Map RF2 wants to change to.
+ * @param reason	Change reason.
+ * @return Plugin_Handled to change the map yourself, Plugin_Continue otherwise.
+ */
+forward Action RF2_OnChangeLevel(const char[] map, const char[] reason);
+
+/**
+ * Called when a run is over (game over, victory or abandoned) and RF2 would restart or reload.
+ *
+ * @return Plugin_Handled to decide what happens next (see RF2_ReloadPlugin), Plugin_Continue otherwise.
+ */
+forward Action RF2_OnGameOver();
+
+// Called right before RF2 applies its server ConVars on a map.
+forward void RF2_OnApplyConVars();
+
+/**
+ * Called when RF2 would reset the server ConVars it changed to their defaults.
+ *
+ * @return Plugin_Handled to restore them yourself, Plugin_Continue otherwise.
+ */
+forward Action RF2_OnResetConVars();
+
 // Prints a message to a client with the [RF2] tag. Uses the same parameters and supports color tags.
 stock void RF2_PrintToChat(int client, const char[] message, any ...)
 {
@@ -885,5 +919,6 @@ public void __pl_rf2_SetNTVOptional()
 	MarkNativeAsOptional("RF2_MakeSurvivor");
 	MarkNativeAsOptional("RF2_IsSurvivorIndexValid");
 	MarkNativeAsOptional("RF2_DoExplosionEffect");
+	MarkNativeAsOptional("RF2_ReloadPlugin");
 }
 #endif

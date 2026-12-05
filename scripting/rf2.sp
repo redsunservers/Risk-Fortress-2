@@ -337,6 +337,10 @@ GlobalForward g_fwTeleEventStart;
 GlobalForward g_fwTeleEventEnd;
 GlobalForward g_fwGracePeriodStart;
 GlobalForward g_fwGracePeriodEnded;
+GlobalForward g_fwOnChangeLevel;
+GlobalForward g_fwOnGameOver;
+GlobalForward g_fwOnApplyConVars;
+GlobalForward g_fwOnResetConVars;
 GlobalForward g_fwOnTakeDamage;
 GlobalForward g_fwOnCustomItemLoaded;
 GlobalForward g_fwOnPlayerItemUpdate;
@@ -440,6 +444,7 @@ ConVar g_cvServerStarted;
 ConVar g_cvStage1StartingMap;
 ConVar g_cvAggressiveRestarting;
 ConVar g_cvGamePlayedCount;
+ConVar g_cvLockPluginLoads;
 ConVar g_cvEnableGiantPainSounds;
 ConVar g_cvMaxBots;
 ConVar g_cvDebugNoMapChange;
@@ -1009,10 +1014,10 @@ public void OnMapStart()
 	// This was a reload map change
 	if (g_bPluginReloading)
 	{
-		char fileName[32];
+		char fileName[PLATFORM_MAX_PATH];
 		GetPluginFilename(INVALID_HANDLE, fileName, sizeof(fileName));
 		ReplaceStringEx(fileName, sizeof(fileName), ".smx", "");
-		InsertServerCommand("sm plugins load_unlock; sm plugins reload %s", fileName);
+		InsertServerCommand("%ssm plugins reload %s", g_cvLockPluginLoads.BoolValue ? "sm plugins load_unlock; " : "", fileName);
 		return;
 	}
 	
@@ -1203,6 +1208,7 @@ public void OnMapStart()
 		LogMessage("The current map (%s) isn't an RF2-compatible map. RF2 will be disabled. Prefix your map's name with \"rf2_\" if this is in error.", mapName);
 	}
 	
+	g_bLateLoad = false; // Keep inventories on later stages after a late load
 	LogMessage("Time taken to load: %f seconds", GetEngineTime()-engineTime);
 }
 
@@ -1222,6 +1228,9 @@ public void OnConfigsExecuted()
 			}
 		}
 		
+		Call_StartForward(g_fwOnApplyConVars);
+		Call_Finish();
+		
 		// Here are ConVars that we don't want changed by configs
 		ConVar droppedWeaponLife = FindConVar("tf_dropped_weapon_lifetime");
 		droppedWeaponLife.Flags &= ~FCVAR_CHEAT;
@@ -1230,7 +1239,8 @@ public void OnConfigsExecuted()
 		FindConVar("mp_teams_unbalance_limit").SetInt(0);
 		FindConVar("mp_forcecamera").SetBool(false);
 		FindConVar("mp_maxrounds").SetInt(9999);
-		FindConVar("mp_timelimit").SetInt(99999);
+		if (FindConVar("mp_timelimit").IntValue != 0) // 0 already means no time limit
+			FindConVar("mp_timelimit").SetInt(99999);
 		FindConVar("mp_forceautoteam").SetBool(true);
 		FindConVar("mp_respawnwavetime").SetFloat(99999.0);
 		FindConVar("mp_bonusroundtime").SetInt(15);
@@ -1558,6 +1568,12 @@ void LoadAssets()
 
 void ResetConVars()
 {
+	Action action = Plugin_Continue;
+	Call_StartForward(g_fwOnResetConVars);
+	Call_Finish(action);
+	if (action >= Plugin_Handled)
+		return;
+	
 	ResetConVar(FindConVar("sv_alltalk"));
 	ResetConVar(FindConVar("sv_quota_stringcmdspersecond"));
 	ResetConVar(FindConVar("sm_vote_progress_hintbox"));
@@ -1883,7 +1899,7 @@ void CheckRedTeam(int client)
 
 public Action OnRoundStart(Event event, const char[] eventName, bool dontBroadcast)
 {
-	if (!RF2_IsEnabled() || g_bWaitingForPlayers)
+	if (!RF2_IsEnabled() || g_bWaitingForPlayers || g_bGameOver || g_bGameWon)
 		return Plugin_Continue;
 	
 	InsertServerCommand("mp_restartgame_immediate 0");
@@ -1920,7 +1936,8 @@ public Action OnRoundStart(Event event, const char[] eventName, bool dontBroadca
 				}	
 			}
 			
-			ReloadPlugin();
+			if (!CallGameOverForward())
+				ReloadPlugin();
 		}
 		
 		return Plugin_Continue;
@@ -3937,16 +3954,15 @@ public void Timer_SetNextStage(Handle timer, int stage)
 			reason = "Tree of Fate";
 		}
 		
-		g_bMapChanging = true;
-		ForceChangeLevel(g_szForcedMap, reason);
+		RequestChangeLevel(g_szForcedMap, reason);
 	}
 	else if (g_bEnteringUnderworld)
 	{
-		ForceChangeLevel(g_szUnderworldMap, "Entering the Underworld");
+		RequestChangeLevel(g_szUnderworldMap, "Entering the Underworld");
 	}
 	else if (g_bEnteringFinalArea)
 	{
-		ForceChangeLevel(g_szFinalMap, "Entering the final area");
+		RequestChangeLevel(g_szFinalMap, "Entering the final area");
 	}
 	else
 	{
@@ -6270,7 +6286,7 @@ public void OnGameFrame()
 		{
 			InsertServerCommand("quit");
 		}
-		else
+		else if (!CallGameOverForward())
 		{
 			ReloadPlugin();
 		}
@@ -6291,8 +6307,11 @@ public void OnGameFrame()
 			}
 			else
 			{
-				LogMessage("A change to the plugin has been detected, locking plugin loads/reloads.");
-				InsertServerCommand("sm plugins load_lock");
+				if (g_cvLockPluginLoads.BoolValue)
+				{
+					LogMessage("A change to the plugin has been detected, locking plugin loads/reloads.");
+					InsertServerCommand("sm plugins load_lock");
+				}
 			}
 		}
 		else

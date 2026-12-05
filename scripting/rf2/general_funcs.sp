@@ -206,6 +206,9 @@ bool DoesSteelVictoryFlagExist()
 
 public void Timer_GameOver(Handle timer)
 {
+	if (CallGameOverForward())
+		return;
+	
 	if (g_bServerRestarting)
 	{
 		InsertServerCommand("quit");
@@ -222,6 +225,34 @@ public void Timer_GameOver(Handle timer)
 		g_cvGamePlayedCount.IntValue++;
 		ReloadPlugin();
 	}
+}
+
+// Lets another plugin take over what happens after a run ends; freezes the round if it does
+bool CallGameOverForward()
+{
+	Action action = Plugin_Continue;
+	Call_StartForward(g_fwOnGameOver);
+	Call_Finish(action);
+	if (action < Plugin_Handled)
+		return false;
+	
+	g_bRoundActive = false;
+	g_bRoundEnding = true;
+	g_flWaitRestartTime = 0.0;
+	return true;
+}
+
+// Lets another plugin take over the map change
+void RequestChangeLevel(const char[] map, const char[] reason)
+{
+	g_bMapChanging = true;
+	Action action = Plugin_Continue;
+	Call_StartForward(g_fwOnChangeLevel);
+	Call_PushString(map);
+	Call_PushString(reason);
+	Call_Finish(action);
+	if (action < Plugin_Handled)
+		ForceChangeLevel(map, reason);
 }
 
 void ReloadPlugin(bool changeMap=true)
@@ -269,10 +300,10 @@ void ReloadPlugin(bool changeMap=true)
 			InsertServerCommand("mp_restartgame_immediate 1");
 		}
 		
-		char fileName[32];
+		char fileName[PLATFORM_MAX_PATH];
 		GetPluginFilename(INVALID_HANDLE, fileName, sizeof(fileName));
 		ReplaceStringEx(fileName, sizeof(fileName), ".smx", "");
-		InsertServerCommand("sm plugins load_unlock; sm plugins reload %s; sm_reload_translations", fileName);
+		InsertServerCommand("%ssm plugins reload %s; sm_reload_translations", g_cvLockPluginLoads.BoolValue ? "sm plugins load_unlock; " : "", fileName);
 	}
 }
 
@@ -709,7 +740,7 @@ int GetPluginModifiedTime()
 	static char path[PLATFORM_MAX_PATH];
 	if (!path[0])
 	{
-		static char fileName[32];
+		static char fileName[PLATFORM_MAX_PATH];
 		if (!fileName[0])
 			GetPluginFilename(INVALID_HANDLE, fileName, sizeof(fileName));
 			
@@ -906,11 +937,6 @@ stock float sq(float num)
 	return Pow(num, 2.0);
 }
 
-// not implemented by default -_-
-stock float operator%(float oper1, float oper2)
-{
-	return fmodf(oper1, oper2);
-}
 
 stock float fclamp(float val, float min, float max)
 {

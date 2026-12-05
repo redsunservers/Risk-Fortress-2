@@ -336,7 +336,7 @@ void SetNextStage(int stage)
 	char mapName[128];
 	mapList.GetString(GetRandomInt(0, mapList.Length-1), mapName, sizeof(mapName));
 	g_bMapChanging = true;
-	ForceChangeLevel(mapName, "RF2 automatic map change");
+	RequestChangeLevel(mapName, "RF2 automatic map change");
 }
 
 bool IsInUnderworld()

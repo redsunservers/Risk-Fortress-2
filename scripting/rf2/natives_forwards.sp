@@ -66,6 +66,7 @@ void LoadNatives()
 	CreateNative("RF2_DoExplosionEffect", Native_DoExplosionEffect);
 	CreateNative("RF2_GetGlobalProcCoeff", Native_GetGlobalProcCoeff);
 	CreateNative("RF2_SetGlobalProcCoeff", Native_SetGlobalProcCoeff);
+	CreateNative("RF2_ReloadPlugin", Native_ReloadPlugin);
 }
 
 void LoadForwards()
@@ -74,6 +75,10 @@ void LoadForwards()
 	g_fwTeleEventEnd = new GlobalForward("RF2_OnTeleporterEventEnd", ET_Ignore);
 	g_fwGracePeriodStart = new GlobalForward("RF2_OnGracePeriodStart", ET_Ignore);
 	g_fwGracePeriodEnded = new GlobalForward("RF2_OnGracePeriodEnd", ET_Ignore);
+	g_fwOnChangeLevel = new GlobalForward("RF2_OnChangeLevel", ET_Hook, Param_String, Param_String);
+	g_fwOnGameOver = new GlobalForward("RF2_OnGameOver", ET_Hook);
+	g_fwOnApplyConVars = new GlobalForward("RF2_OnApplyConVars", ET_Ignore);
+	g_fwOnResetConVars = new GlobalForward("RF2_OnResetConVars", ET_Hook);
 	g_fwOnTakeDamage = new GlobalForward("RF2_OnTakeDamage", ET_Hook, Param_Cell, Param_CellByRef, Param_CellByRef, Param_FloatByRef, Param_CellByRef, 
 		Param_CellByRef, Param_Array, Param_Array, Param_Cell, Param_Cell, Param_Cell, Param_CellByRef, Param_FloatByRef);
 
@@ -185,6 +190,12 @@ public any Native_GetGlobalProcCoeff(Handle plugin, int numParams)
 public any Native_SetGlobalProcCoeff(Handle plugin, int numParams)
 {
 	g_flDamageProc = GetNativeCell(1);
+	return 0;
+}
+
+public any Native_ReloadPlugin(Handle plugin, int numParams)
+{
+	ReloadPlugin(GetNativeCell(1));
 	return 0;
 }
 
