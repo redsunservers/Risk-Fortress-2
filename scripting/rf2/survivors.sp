@@ -150,9 +150,16 @@ bool CreateSurvivors()
 	ArrayList survivorList = new ArrayList();
 	for (int i = 1; i <= MaxClients; i++)
 	{
-		if (!IsClientInGame(i) || TF2_GetClientTeam(i) == TFTeam_Spectator || IsSpecBot(i)
-			|| humanCount > 1 && (AreClientCookiesCached(i) && !GetCookieBool(i, g_coBecomeSurvivor)))
+		if (!IsClientInGame(i) || TF2_GetClientTeam(i) == TFTeam_Spectator || IsSpecBot(i))
 			continue;
+		
+		if (humanCount > 1 && (AreClientCookiesCached(i) && !GetCookieBool(i, g_coBecomeSurvivor)))
+		{
+			if (!IsFakeClient(i))
+				LogMessage("[Queue] %L opted out of being a Survivor (%d points)", i, RF2_GetSurvivorPoints(i));
+			
+			continue;
+		}
 			
 		if (IsFakeClient(i))
 		{
@@ -170,6 +177,7 @@ bool CreateSurvivors()
 		
 		if (IsAdminReserved(i))
 		{
+			LogMessage("[Queue] %L is holding a reserved slot, moved to spectator", i);
 			RF2_PrintToChat(i, "%t", "AdminReservePenalty", GetTotalHumans(false), GetDesiredPlayerCap());
 			SilentlyKillPlayer(i);
 			ChangeClientTeam(i, 1);
@@ -190,6 +198,7 @@ bool CreateSurvivors()
 	// sort by queue points
 	survivorList.SortCustom(SortSurvivorListByPoints);
 	int maxSurvivors = g_cvMaxSurvivors.IntValue;
+	LogSurvivorQueue(survivorList, maxSurvivors);
 	if (survivorList.Length > maxSurvivors)
 		survivorList.Resize(maxSurvivors);
 	
@@ -212,6 +221,20 @@ bool CreateSurvivors()
 	}
 	
 	return survivorCount > 0;
+}
+
+void LogSurvivorQueue(ArrayList list, int maxSurvivors)
+{
+	LogMessage("[Queue] Stage %d: %d candidates for %d Survivor slots", g_iCurrentStage, list.Length, maxSurvivors);
+	for (int i = 0; i < list.Length; i++)
+	{
+		int client = list.Get(i);
+		LogMessage("[Queue] %d. %L, %d points%s%s%s -> %s", i+1, client, RF2_GetSurvivorPoints(client),
+			IsFakeClient(client) ? ", bot" : "",
+			IsPlayerAFK(client) ? ", AFK" : "",
+			AreClientCookiesCached(client) ? "" : ", cookies not cached",
+			i < maxSurvivors ? "Survivor" : "not picked");
+	}
 }
 
 void MakeSurvivor(int client, int index, bool resetPoints=true, bool loadInventory=true)

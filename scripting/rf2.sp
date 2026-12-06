@@ -2211,6 +2211,7 @@ public Action OnRoundEnd(Event event, const char[] name, bool dontBroadcast)
 		if (IsClientInGame(i) && !IsPlayerSurvivor(i) && !IsFakeClient(i))
 		{
 			RF2_SetSurvivorPoints(i, RF2_GetSurvivorPoints(i)+10);
+			LogMessage("[Queue] %L +10 points at round end, now %d", i, RF2_GetSurvivorPoints(i));
 			//RF2_PrintToChat(i, "%t", "GainedSurvivorPoints");
 		}
 	}
