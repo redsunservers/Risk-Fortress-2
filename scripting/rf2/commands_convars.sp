@@ -2061,6 +2061,7 @@ void ShowCommandsList(int client)
 	SetGlobalTransTarget(client);
 	menu.SetTitle("%t", "CmdListTitle");
 	menu.AddItem("rf2_settings", FormatRSafe("%t", "CmdSettings"));
+	menu.AddItem("rf2_survivorqueue", FormatRSafe("%t", "CmdSurvivorQueue"));
 	if (g_cvAchievementsUI.BoolValue)
 		menu.AddItem("rf2_achievements", FormatRSafe("%t", "CmdAchievements"));
 	menu.AddItem("rf2_skipwait", FormatRSafe("%t", "CmdSkipWait"));
