@@ -491,6 +491,9 @@ bool PickupItem(int client, int forcedEnt=INVALID_ENT)
 	}
 	
 	GiveItem(client, type, 1, true);
+	if (!dropped && IsPlayerSurvivor(client, false))
+		ShareItemWithBench();
+
 	RemoveEntity(item.index);
 	ShowItemDesc(client, type);
 	char qualityTag[32], itemName[128];

@@ -117,6 +117,12 @@
 		"en"		"{blue}{1}{default} picked up {2}{3}"
 	}
 	
+	"BenchItemShare"
+	{
+		"#format"	"{1:s},{2:s}"
+		"en"		"Bench share: {1}{2}{default} was saved for your next stage as a Survivor."
+	}
+	
 	"ItemShareLimit" 
 	{
 		"#format"	"{1:d}"

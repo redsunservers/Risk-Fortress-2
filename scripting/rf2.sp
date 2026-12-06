@@ -453,6 +453,7 @@ ConVar g_cvLockPluginLoads;
 ConVar g_cvEnableGiantPainSounds;
 ConVar g_cvMaxBots;
 ConVar g_cvCrateHoldOpenTime;
+ConVar g_cvBenchItemShare;
 ConVar g_cvDebugNoMapChange;
 ConVar g_cvDebugShowDifficultyCoeff;
 ConVar g_cvDebugDontEndGame;

@@ -16,6 +16,7 @@ float g_flSaveDataTotalXP[MAX_INVENTORIES];
 float g_flSaveDataNextLevelXP[MAX_INVENTORIES] = {BASE_NEXT_LEVEL_XP, ...};
 bool g_bSaveDataSlotClaimed[MAX_INVENTORIES];
 bool g_bSaveDataSlotPresentAtStart[MAX_INVENTORIES];
+float g_flSaveDataBenchCredit[MAX_INVENTORIES];
 
 int g_iSurvivorBaseHealth[TF_CLASSES];
 float g_flSurvivorMaxSpeed[TF_CLASSES];
@@ -859,6 +860,125 @@ void SpawnMinion(int client)
 		TF2Attrib_SetByName(client, "increased air control", 2.0);
 		TF2Attrib_SetByName(client, "dmg from melee increased", 0.5);
 	}
+}
+
+// Each benched human earns 1/SurvivorCount of a crate roll per Survivor pickup.
+void ShareItemWithBench()
+{
+	if (!g_cvBenchItemShare.BoolValue || g_iSurvivorCount <= 0 || !g_hPlayerSteamIDToInventoryIndex)
+		return;
+	
+	char steamId[MAX_AUTHID_LENGTH], itemName[128], qualityTag[32];
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		if (!IsClientInGame(i) || IsFakeClient(i) || GetClientTeam(i) != TEAM_ENEMY)
+			continue;
+		
+		int invIndex = -1;
+		if (!GetClientAuthId(i, AuthId_Steam2, steamId, sizeof(steamId))
+			|| !g_hPlayerSteamIDToInventoryIndex.GetValue(steamId, invIndex) || invIndex < 0)
+			continue;
+		
+		g_flSaveDataBenchCredit[invIndex] += 1.0 / float(g_iSurvivorCount);
+		if (g_flSaveDataBenchCredit[invIndex] < 1.0)
+			continue;
+		
+		g_flSaveDataBenchCredit[invIndex] -= 1.0;
+		int item = RollBenchCrateItem(i, invIndex);
+		if (item <= Item_Null)
+			continue;
+		
+		if (IsEquipmentItem(item))
+			g_iSaveDataEquipmentItem[invIndex] = item;
+		else
+			g_iSaveDataItem[invIndex][item]++;
+		
+		GetItemName(item, itemName, sizeof(itemName));
+		GetQualityColorTag(GetItemQuality(item), qualityTag, sizeof(qualityTag));
+		RF2_PrintToChat(i, "%t", "BenchItemShare", qualityTag, itemName);
+		LogMessage("[Queue] Bench share: %L got %s", i, itemName);
+	}
+}
+
+// Rolls a naturally spawning crate type, then that crate's item.
+static int RollBenchCrateItem(int client, int invIndex)
+{
+	bool hasEquipment = g_iSaveDataEquipmentItem[invIndex] != Item_Null;
+	int totalWeight;
+	for (int type = 0; type < CrateType_Max; type++)
+	{
+		totalWeight += GetBenchCrateWeight(type, hasEquipment);
+	}
+	
+	if (totalWeight <= 0)
+		return Item_Null;
+	
+	int crateType, roll = GetRandomInt(1, totalWeight);
+	for (crateType = 0; crateType < CrateType_Max; crateType++)
+	{
+		roll -= GetBenchCrateWeight(crateType, hasEquipment);
+		if (roll <= 0)
+			break;
+	}
+	
+	int item;
+	switch (crateType)
+	{
+		case Crate_Normal: item = GetRandomItem(79, 20, 1);
+		case Crate_Large: item = GetRandomItem(_, 85, 15);
+		case Crate_Strange: item = GetRandomItemEx(Quality_Strange);
+		case Crate_Collectors: item = GetRandomCollectorItem(GetBenchCollectorClass(client, invIndex));
+		case Crate_Multi:
+		{
+			int quality;
+			do
+			{
+				quality = GetRandomMultiCrateQuality();
+			}
+			while (quality == Quality_Strange && hasEquipment);
+			
+			item = quality == Quality_Collectors
+				? GetRandomCollectorItem(GetBenchCollectorClass(client, invIndex))
+				: GetRandomItemEx(quality);
+		}
+	}
+	
+	if (IsEquipmentItem(item) && hasEquipment)
+		return Item_Null;
+	
+	return item;
+}
+
+// No Haunted crates, and no Strange crates while the Strange slot is taken.
+static int GetBenchCrateWeight(int type, bool hasEquipment)
+{
+	if (type == Crate_Haunted || type == Crate_Strange && hasEquipment)
+		return 0;
+	
+	return GetCrateSpawnWeight(type);
+}
+
+// Class with the most Collector's items in the saved inventory, else the current class.
+static TFClassType GetBenchCollectorClass(int client, int invIndex)
+{
+	int counts[TF_CLASSES];
+	for (int i = 1; i < GetTotalItems(); i++)
+	{
+		if (GetItemQuality(i) == Quality_Collectors && g_iSaveDataItem[invIndex][i] > 0)
+			counts[view_as<int>(GetCollectorItemClass(i))] += g_iSaveDataItem[invIndex][i];
+	}
+	
+	TFClassType best = TF2_GetPlayerClass(client);
+	for (int c = 1; c < TF_CLASSES; c++)
+	{
+		if (counts[c] > counts[view_as<int>(best)])
+			best = view_as<TFClassType>(c);
+	}
+	
+	if (best == TFClass_Unknown)
+		best = view_as<TFClassType>(GetRandomInt(1, 9));
+	
+	return best;
 }
 
 int PickInventoryIndex(int client)

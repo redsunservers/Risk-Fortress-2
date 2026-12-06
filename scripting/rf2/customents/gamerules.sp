@@ -364,6 +364,19 @@ public void Input_DisableMinionSpawning(int entity, int activator, int caller, c
 	RF2_GameRules(entity).AllowMinionSpawning = false;
 }
 
+int GetCrateSpawnWeight(int type)
+{
+	switch (type)
+	{
+		case Crate_Normal: return 50;
+		case Crate_Large, Crate_Strange, Crate_Collectors: return 8;
+		case Crate_Haunted: return g_iStagesCompleted <= 0 ? 0 : 5;
+		case Crate_Multi: return 10;
+	}
+	
+	return 0;
+}
+
 int SpawnObjects()
 {
 	if (GetRF2GameRules().DisableObjectSpawning)
@@ -450,18 +463,6 @@ int SpawnObjects()
 	
 	ArrayList objectArray = new ArrayList(128);
 	ArrayList crateArray = new ArrayList();
-	int crateWeight = 50;
-	int largeWeight = 8;
-	int strangeWeight = 8;
-	int hauntedWeight = 5;
-	int collectorWeight = 8;
-	int multiWeight = 10;
-	
-	if (g_iStagesCompleted <= 0)
-	{
-		hauntedWeight = 0;
-	}
-	
 	char name[128];
 	int count;
 	StringMapSnapshot snapshot = g_hObjectSpawnWeights.Snapshot();
@@ -491,16 +492,12 @@ int SpawnObjects()
 		{
 			switch (index)
 			{
-				case Crate_Normal: count = crateWeight;
-				case Crate_Large: count = largeWeight;
-				case Crate_Strange: count = strangeWeight;
-				case Crate_Haunted: count = hauntedWeight;
-				case Crate_Collectors: count = collectorWeight;
+				case Crate_Normal, Crate_Large, Crate_Strange, Crate_Haunted, Crate_Collectors: count = GetCrateSpawnWeight(index);
 				case Crate_Unusual: continue; // never spawn naturally
 				#if !defined DEVONLY
 				case Crate_Weapon: continue;
 				#endif
-				case Crate_Multi: count = multiWeight;
+				case Crate_Multi: count = GetCrateSpawnWeight(index);
 			}
 		}
 		

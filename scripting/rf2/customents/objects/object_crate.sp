@@ -480,23 +480,7 @@ methodmap RF2_Object_Crate < RF2_Object_Base
 				
 				if (this.MultiType == Quality_None)
 				{
-					int rand = GetRandomInt(0, 30);
-					if (rand >= 10)
-					{
-						this.MultiType = Quality_Normal;
-					}
-					else if (rand >= 6)
-					{
-						this.MultiType = Quality_Genuine;
-					}
-					else if (rand >= 2)
-					{
-						this.MultiType = Quality_Strange;
-					}
-					else
-					{
-						this.MultiType = Quality_Collectors;
-					}
+					this.MultiType = GetRandomMultiCrateQuality();
 				}
 				
 				switch (this.MultiType)
@@ -947,4 +931,17 @@ static void Timer_SpawnItem(Handle timer, DataPack pack)
 	{
 		PrintKeyHintText(client, "%t", "ItemPickupTutorial");
 	}
+}
+
+int GetRandomMultiCrateQuality()
+{
+	int rand = GetRandomInt(0, 30);
+	if (rand >= 10)
+		return Quality_Normal;
+	else if (rand >= 6)
+		return Quality_Genuine;
+	else if (rand >= 2)
+		return Quality_Strange;
+	
+	return Quality_Collectors;
 }
