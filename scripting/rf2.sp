@@ -233,8 +233,8 @@ int g_iPlayerFootstepType[MAXPLAYERS] = {FootstepType_Normal, ...};
 int g_iPlayerFireRateStacks[MAXPLAYERS];
 int g_iPlayerAirDashCounter[MAXPLAYERS];
 int g_iPlayerLastAttackedTank[MAXPLAYERS] = {INVALID_ENT, ...};
-int g_iPlayerItemsTaken[MAX_SURVIVORS];
-int g_iPlayerItemLimit[MAX_SURVIVORS];
+int g_iPlayerItemsTaken[MAXPLAYERS];
+int g_iPlayerItemLimit[MAXPLAYERS];
 int g_iPlayerVampireSapperAttacker[MAXPLAYERS] = {INVALID_ENT, ...};
 int g_iPlayerLastScrapMenuItem[MAXPLAYERS];
 int g_iPlayerLastItemMenuItem[MAXPLAYERS];
@@ -256,7 +256,7 @@ bool g_bPlayerDotOnHead[MAXPLAYERS+1];
 char g_szPlayerOriginalName[MAXPLAYERS][MAX_NAME_LENGTH];
 ArrayList g_hPlayerExtraSentryList[MAXPLAYERS];
 StringMap g_hCrashedPlayerSteamIDs;
-Handle g_hCrashedPlayerTimers[MAX_SURVIVORS];
+Handle g_hCrashedPlayerTimers[MAXPLAYERS];
 
 // Entities
 PathFollower g_iEntityPathFollower[MAX_EDICTS];
@@ -454,6 +454,7 @@ ConVar g_cvEnableGiantPainSounds;
 ConVar g_cvMaxBots;
 ConVar g_cvCrateHoldOpenTime;
 ConVar g_cvBenchItemShare;
+ConVar g_cvUnderworldAllSurvivors;
 ConVar g_cvDebugNoMapChange;
 ConVar g_cvDebugShowDifficultyCoeff;
 ConVar g_cvDebugDontEndGame;
@@ -2256,7 +2257,7 @@ public Action OnRoundEnd(Event event, const char[] name, bool dontBroadcast)
 	
 	for (int i = 1; i <= MaxClients; i++)
 	{
-		if (IsClientInGame(i) && !IsPlayerSurvivor(i) && !IsFakeClient(i))
+		if (IsClientInGame(i) && !IsPlayerSurvivor(i) && !IsFakeClient(i) && !IsUnderworldAllSurvivors())
 		{
 			RF2_SetSurvivorPoints(i, RF2_GetSurvivorPoints(i)+10);
 			LogMessage("[Queue] %L +10 points at round end, now %d", i, RF2_GetSurvivorPoints(i));
@@ -4781,7 +4782,8 @@ public Action Timer_PlayerTimer(Handle timer)
 				}
 				else if (team == TEAM_ENEMY)
 				{
-					if (!g_cvAllowHumansInBlue.BoolValue && !IsFakeClient(i))
+					if (!IsFakeClient(i) && (!g_cvAllowHumansInBlue.BoolValue
+						|| IsUnderworldAllSurvivors() && AreClientCookiesCached(i) && GetCookieBool(i, g_coBecomeSurvivor)))
 					{
 						ChangeClientTeam(i, TEAM_SURVIVOR);
 					}

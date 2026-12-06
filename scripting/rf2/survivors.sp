@@ -198,7 +198,7 @@ bool CreateSurvivors()
 	
 	// sort by queue points
 	survivorList.SortCustom(SortSurvivorListByPoints);
-	int maxSurvivors = g_cvMaxSurvivors.IntValue;
+	int maxSurvivors = IsUnderworldAllSurvivors() ? MaxClients : g_cvMaxSurvivors.IntValue;
 	LogSurvivorQueue(survivorList, maxSurvivors);
 	if (survivorList.Length > maxSurvivors)
 		survivorList.Resize(maxSurvivors);
@@ -209,7 +209,7 @@ bool CreateSurvivors()
 		client = survivorList.Get(i);
 		index = survivorCount;
 		g_iPlayerSurvivorIndex[client] = index;
-		MakeSurvivor(client, index);
+		MakeSurvivor(client, index, !IsUnderworldAllSurvivors());
 		survivorCount++;
 		index = -1;
 	}
@@ -685,7 +685,8 @@ bool IsSurvivorIndexValid(int index)
 
 int GetFreeSurvivorIndex()
 {
-	for (int i = 0; i < MAX_SURVIVORS; i++)
+	int max = IsUnderworldAllSurvivors() ? MaxClients : MAX_SURVIVORS;
+	for (int i = 0; i < max; i++)
 	{
 		if (!IsSurvivorIndexValid(i))
 			return i;
@@ -736,6 +737,12 @@ void PlayerLevelUp(int client)
 	CalculatePlayerMaxHealth(client);
 	CalculatePlayerMiscStats(client);
 	RF2_PrintToChat(client, "%t", "YouLevelUp", oldLevel, g_iPlayerLevel[client]);
+}
+
+// No enemies in the Underworld, so everyone can play; queue points are kept.
+bool IsUnderworldAllSurvivors()
+{
+	return IsInUnderworld() && g_cvUnderworldAllSurvivors.BoolValue;
 }
 
 bool IsPlayerSurvivor(int client, bool aliveOnly=true)
