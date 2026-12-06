@@ -189,6 +189,20 @@ static void OnRemove(RF2_Trigger_Exit trigger)
 	}
 }
 
+bool IsUnderworldExitOpen()
+{
+	bool found;
+	int entity = MaxClients+1;
+	while ((entity = FindEntityByClassname(entity, "rf2_trigger_exit")) != INVALID_ENT)
+	{
+		found = true;
+		if (IsSingleplayer(false) || GetGameTime() >= RF2_Trigger_Exit(entity).MinTimeBeforeUse)
+			return true;
+	}
+	
+	return !found;
+}
+
 static Action Timer_VoteCheck(Handle timer, int entity)
 {
 	if ((entity = EntRefToEntIndex(entity)) == INVALID_ENT)

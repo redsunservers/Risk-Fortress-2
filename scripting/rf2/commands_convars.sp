@@ -1965,7 +1965,8 @@ public Action Command_EndLevel(int client, int args)
 		return Plugin_Handled;
 	}
 	
-	if (!IsPlayerSurvivor(client) && !IsPlayerMinion(client) || !g_bTankBossMode || !IsStageCleared() || GameRules_GetRoundState() == RoundState_TeamWin)
+	bool canEnd = g_bTankBossMode && IsStageCleared() || IsInUnderworld() && IsUnderworldExitOpen();
+	if (!IsPlayerSurvivor(client) && !IsPlayerMinion(client) || !canEnd || GameRules_GetRoundState() == RoundState_TeamWin)
 	{
 		RF2_ReplyToCommand(client, "%t", "CannotBeUsed");
 		return Plugin_Handled;
