@@ -409,6 +409,37 @@ void SetClassAttributes(int client)
 	}
 }
 
+bool IsQueueCandidate(int client)
+{
+	return IsClientInGame(client) && !IsFakeClient(client) && !IsSpecBot(client)
+		&& TF2_GetClientTeam(client) != TFTeam_Spectator && !IsPlayerAFK(client)
+		&& (!AreClientCookiesCached(client) || GetCookieBool(client, g_coBecomeSurvivor));
+}
+
+// Queue points as they will be at the next pick (non-Survivors get +10 at round end)
+int GetProjectedSurvivorPoints(int client)
+{
+	return RF2_GetSurvivorPoints(client) + (IsPlayerSurvivor(client, false) ? 0 : 10);
+}
+
+void GetQueueStanding(int client, int &ahead, int &tied)
+{
+	ahead = 0;
+	tied = 0;
+	int points = GetProjectedSurvivorPoints(client);
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		if (i == client || !IsQueueCandidate(i))
+			continue;
+		
+		int other = GetProjectedSurvivorPoints(i);
+		if (other > points)
+			ahead++;
+		else if (other == points)
+			tied++;
+	}
+}
+
 public int SortSurvivorListByPoints(int index1, int index2, ArrayList array, Handle hndl)
 {
 	int client1 = array.Get(index1);

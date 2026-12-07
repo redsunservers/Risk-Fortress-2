@@ -4603,6 +4603,39 @@ public Action Timer_PlayerHud(Handle timer)
 		}
 		else
 		{
+			if (!IsFakeClient(i) && !IsPlayerSurvivor(i, false) && !IsUnderworldAllSurvivors())
+			{
+				int points = RF2_GetSurvivorPoints(i);
+				if (!IsQueueCandidate(i))
+				{
+					Format(miscText, sizeof(miscText), "%t", "QueueHudOptOut", miscText);
+				}
+				else
+				{
+					int ahead, tied, max = g_cvMaxSurvivors.IntValue;
+					GetQueueStanding(i, ahead, tied);
+					if (ahead + tied < max)
+					{
+						Format(miscText, sizeof(miscText), "%t", "QueueHudNext", miscText, points);
+						r = 100;
+						b = 100;
+					}
+					else if (ahead < max)
+					{
+						Format(miscText, sizeof(miscText), "%t", "QueueHudMaybe", miscText, points);
+						b = 100;
+					}
+					else
+					{
+						Format(miscText, sizeof(miscText), "%t", "QueueHudWait", miscText, points, ahead+1, max);
+					}
+				}
+				
+				SetHudTextParams(-1.0, 0.7, 0.15, r/2, g/2, b/2, 50);
+				ShowSyncHudText(i, g_hMiscHudSync, miscText);
+				SetHudTextParams(-1.0, MAIN_HUD_Y, 0.15, g_iMainHudR, g_iMainHudG, g_iMainHudB, 255);
+			}
+			
 			ShowSyncHudText(i, g_hMainHudSync, "%t",
 				"EnemyHudText", g_iStagesCompleted+1, difficultyName, g_iMinutesPassed, hudSeconds,
 				g_iEnemyLevel, g_szHudDifficulty, strangeItemInfo);

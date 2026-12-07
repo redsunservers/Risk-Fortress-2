@@ -364,4 +364,28 @@
     {
         "en"    "HAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHAHA"
     }
+    
+    "QueueHudNext"
+    {
+        "#format"   "{1:s},{2:d}"
+        "en"        "{1}Queue Points: {2}\nYou should be a Survivor next stage!\n"
+    }
+    
+    "QueueHudMaybe"
+    {
+        "#format"   "{1:s},{2:d}"
+        "en"        "{1}Queue Points: {2}\nYou might be a Survivor next stage (tied on points)\n"
+    }
+    
+    "QueueHudWait"
+    {
+        "#format"   "{1:s},{2:d},{3:d},{4:d}"
+        "en"        "{1}Queue Points: {2} (+10 per stage)\nYou are #{3} in queue, top {4} become Survivors\n"
+    }
+    
+    "QueueHudOptOut"
+    {
+        "#format"   "{1:s}"
+        "en"        "{1}You opted out of being a Survivor (!rf2_settings)\n"
+    }
 }
