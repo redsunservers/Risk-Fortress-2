@@ -647,7 +647,7 @@ void CalculateSurvivorItemShare(bool recalculate=true)
 		return;
 	
 	int itemShare = objectCount / survivorCount;
-	for (int i = 0; i < MAX_SURVIVORS; i++)
+	for (int i = 0; i < MAXPLAYERS; i++)
 	{
 		if (survivorCount == 1)
 		{
@@ -685,7 +685,7 @@ bool IsSurvivorIndexValid(int index)
 
 int GetFreeSurvivorIndex()
 {
-	int max = IsUnderworldAllSurvivors() ? MaxClients : MAX_SURVIVORS;
+	int max = IsUnderworldAllSurvivors() ? MaxClients : g_cvMaxSurvivors.IntValue;
 	for (int i = 0; i < max; i++)
 	{
 		if (!IsSurvivorIndexValid(i))
