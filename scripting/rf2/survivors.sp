@@ -440,6 +440,39 @@ void GetQueueStanding(int client, int &ahead, int &tied)
 	}
 }
 
+void FormatQueueHud(int client, char[] buffer, int size, int &r, int &g, int &b)
+{
+	if (IsPlayerMinion(client))
+	{
+		Format(buffer, size, "%T", "MinionHud", client, buffer);
+	}
+	
+	int points = RF2_GetSurvivorPoints(client);
+	if (!IsQueueCandidate(client))
+	{
+		Format(buffer, size, "%T", "QueueHudOptOut", client, buffer);
+		return;
+	}
+	
+	int ahead, tied, max = g_cvMaxSurvivors.IntValue;
+	GetQueueStanding(client, ahead, tied);
+	if (ahead + tied < max)
+	{
+		Format(buffer, size, "%T", IsPlayerMinion(client) ? "MinionHudNext" : "QueueHudNext", client, buffer, points);
+		r = 100;
+		b = 100;
+	}
+	else if (ahead < max)
+	{
+		Format(buffer, size, "%T", "QueueHudMaybe", client, buffer, points);
+		b = 100;
+	}
+	else
+	{
+		Format(buffer, size, "%T", "QueueHudWait", client, buffer, points, ahead+1, max);
+	}
+}
+
 public int SortSurvivorListByPoints(int index1, int index2, ArrayList array, Handle hndl)
 {
 	int client1 = array.Get(index1);

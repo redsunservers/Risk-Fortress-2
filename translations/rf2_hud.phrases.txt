@@ -388,4 +388,16 @@
         "#format"   "{1:s}"
         "en"        "{1}You opted out of being a Survivor (!rf2_settings)\n"
     }
+    
+    "MinionHud"
+    {
+        "#format"   "{1:s}"
+        "en"        "{1}You are a Minion: you died this stage.\nYou can still help your team and open crates!\n"
+    }
+    
+    "MinionHudNext"
+    {
+        "#format"   "{1:s},{2:d}"
+        "en"        "{1}You will respawn as a Survivor next stage.\n"
+    }
 }
