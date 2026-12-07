@@ -17,6 +17,9 @@ float g_flSaveDataNextLevelXP[MAX_INVENTORIES] = {BASE_NEXT_LEVEL_XP, ...};
 bool g_bSaveDataSlotClaimed[MAX_INVENTORIES];
 bool g_bSaveDataSlotPresentAtStart[MAX_INVENTORIES];
 float g_flSaveDataBenchCredit[MAX_INVENTORIES];
+float g_flSaveDataMetalCredit[MAX_INVENTORIES][3];
+int g_iSaveDataMetalDropped[MAX_INVENTORIES];
+int g_iSaveDataMetalStage[MAX_INVENTORIES];
 
 int g_iSurvivorBaseHealth[TF_CLASSES];
 float g_flSurvivorMaxSpeed[TF_CLASSES];
@@ -1034,6 +1037,43 @@ void ShareUnusualWithBench()
 	
 	int client = clients[GetRandomInt(0, count-1)];
 	GiveBenchItem(client, GetBenchInventoryIndex(client), GetRandomItemEx(Quality_Unusual));
+}
+
+// Benched Pillar of Hats owners earn each kill's metal chance split across Survivors
+void ShareBenchPillarOfHats()
+{
+	if (g_iSurvivorCount <= 0)
+		return;
+	
+	static const int metals[3] = {Item_ScrapMetal, Item_ReclaimedMetal, Item_RefinedMetal};
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		int invIndex = GetBenchInventoryIndex(i);
+		if (invIndex < 0)
+			continue;
+		
+		int count = g_iSaveDataItem[invIndex][Item_PillarOfHats];
+		if (count <= 0)
+			continue;
+		
+		if (g_iSaveDataMetalStage[invIndex] != g_iStagesCompleted)
+		{
+			g_iSaveDataMetalStage[invIndex] = g_iStagesCompleted;
+			g_iSaveDataMetalDropped[invIndex] = 0;
+		}
+		
+		int limit = RoundToFloor(GetItemMod(Item_PillarOfHats, 4) * float(count));
+		for (int m = 0; m < 3 && g_iSaveDataMetalDropped[invIndex] < limit; m++)
+		{
+			g_flSaveDataMetalCredit[invIndex][m] += GetItemMod(Item_PillarOfHats, m) * float(count) / float(g_iSurvivorCount);
+			if (g_flSaveDataMetalCredit[invIndex][m] < 1.0)
+				continue;
+			
+			g_flSaveDataMetalCredit[invIndex][m] -= 1.0;
+			g_iSaveDataMetalDropped[invIndex]++;
+			GiveBenchItem(i, invIndex, metals[m]);
+		}
+	}
 }
 
 void GiveBenchItemToAll(int item)

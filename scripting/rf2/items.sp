@@ -1458,6 +1458,9 @@ void DoItemKillEffects(int attacker, int inflictor, int victim, int damageType=D
 	
 	if (GetClientTeam(victim) == TEAM_ENEMY)
 	{
+		if (IsValidClient(attacker) && IsPlayerSurvivor(attacker, false))
+			ShareBenchPillarOfHats();
+		
 		int pillarOfHatsOwner = INVALID_ENT;
 		if (PlayerHasItem(attacker, Item_PillarOfHats))
 		{
