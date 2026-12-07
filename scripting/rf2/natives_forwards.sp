@@ -55,6 +55,8 @@ void LoadNatives()
 	CreateNative("RF2_AddObjectToSpawnList", Native_AddObjectToSpawnList);
 	CreateNative("RF2_RemoveObjectFromSpawnList", Native_RemoveObjectFromSpawnList);
 	CreateNative("RF2_AddPlayerCash", Native_AddPlayerCash);
+	CreateNative("RF2_GetPlayerCash", Native_GetPlayerCash);
+	CreateNative("RF2_GetPlayerItemShare", Native_GetPlayerItemShare);
 	CreateNative("RF2_HealPlayer", Native_HealPlayer);
 	CreateNative("RF2_UpdatePlayerFireRate", Native_UpdatePlayerFireRate);
 	CreateNative("RF2_CalculatePlayerMaxSpeed", Native_CalculatePlayerMaxSpeed);
@@ -400,6 +402,22 @@ public any Native_RemoveObjectFromSpawnList(Handle plugin, int numParams)
 	char classname[128];
 	GetNativeString(1, classname, sizeof(classname));
 	return RF2_GameRules.RemoveObjectFromSpawnList(classname);
+}
+
+public any Native_GetPlayerCash(Handle plugin, int numParams)
+{
+	return GetPlayerCash(GetNativeCell(1));
+}
+
+public any Native_GetPlayerItemShare(Handle plugin, int numParams)
+{
+	int index = g_iPlayerSurvivorIndex[GetNativeCell(1)];
+	if (index == -1 || !IsItemSharingEnabled())
+		return false;
+	
+	SetNativeCellRef(2, g_iPlayerItemsTaken[index]);
+	SetNativeCellRef(3, g_iPlayerItemLimit[index]);
+	return true;
 }
 
 public any Native_AddPlayerCash(Handle plugin, int numParams)

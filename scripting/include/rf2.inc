@@ -626,6 +626,24 @@ native bool RF2_RemoveObjectFromSpawnList(const char[] classname);
 
 native void RF2_AddPlayerCash(int client, float amount);
 
+/**
+ * Returns a player's cash.
+ *
+ * @param client	Player index.
+ * @return			Cash amount.
+ */
+native float RF2_GetPlayerCash(int client);
+
+/**
+ * Gets a Survivor's item sharing progress for the current stage.
+ *
+ * @param client	Player index.
+ * @param taken		Items taken this stage.
+ * @param limit		Item limit this stage.
+ * @return			False if item sharing is disabled or the player isn't a Survivor.
+ */
+native bool RF2_GetPlayerItemShare(int client, int &taken, int &limit);
+
 native int RF2_HealPlayer(int client, int amount, bool allowOverheal=false, float maxOverheal=1.5, bool display=true);
 
 native void RF2_UpdatePlayerFireRate(int client);
@@ -933,6 +951,8 @@ public void __pl_rf2_SetNTVOptional()
 	MarkNativeAsOptional("RF2_AddObjectToSpawnList");
 	MarkNativeAsOptional("RF2_RemoveObjectFromSpawnList");
 	MarkNativeAsOptional("RF2_AddPlayerCash");
+	MarkNativeAsOptional("RF2_GetPlayerCash");
+	MarkNativeAsOptional("RF2_GetPlayerItemShare");
 	MarkNativeAsOptional("RF2_HealPlayer");
 	MarkNativeAsOptional("RF2_UpdatePlayerFireRate");
 	MarkNativeAsOptional("RF2_CalculatePlayerMaxSpeed");
