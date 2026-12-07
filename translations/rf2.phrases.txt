@@ -1748,4 +1748,10 @@
 	{
 		"en"		"Tesla Coil"
 	}
+	
+	"ForgotItemHint"
+	{
+		"#format"	"{1:s}"
+		"en"		"Did you forget to pick up {1}?"
+	}
 }
