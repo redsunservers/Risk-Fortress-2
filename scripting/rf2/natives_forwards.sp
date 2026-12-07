@@ -23,6 +23,7 @@ void LoadNatives()
 	CreateNative("RF2_GetPlayerEquipmentItem", Native_GetPlayerEquipmentItem);
 	CreateNative("RF2_GetItemProcCoeff", Native_GetItemProcCoeff);
 	CreateNative("RF2_GetItemQuality", Native_GetItemQuality);
+	CreateNative("RF2_GetItemName", Native_GetItemName);
 	CreateNative("RF2_GetTotalItems", Native_GetTotalItems);
 	CreateNative("RF2_FindCustomItem", Native_FindCustomItem);
 	CreateNative("RF2_GivePlayerItem", Native_GivePlayerItem);
@@ -117,7 +118,7 @@ public any Native_IsPlayerMinion(Handle plugin, int numParams)
 
 public any Native_GetPlayerItemAmount(Handle plugin, int numParams)
 {
-	return GetPlayerItemCount(GetNativeCell(1), GetNativeCell(2), GetNativeCell(3));
+	return GetPlayerItemCount(GetNativeCell(1), GetNativeCell(2), GetNativeCell(3), numParams >= 4 && GetNativeCell(4));
 }
 
 public any Native_CalcItemMod(Handle plugin, int numParams)
@@ -202,6 +203,15 @@ public any Native_ReloadPlugin(Handle plugin, int numParams)
 public any Native_GetItemQuality(Handle plugin, int numParams)
 {
 	return GetItemQuality(GetNativeCell(1));
+}
+
+public any Native_GetItemName(Handle plugin, int numParams)
+{
+	int size = GetNativeCell(3);
+	char[] buffer = new char[size];
+	int cells = GetItemName(GetNativeCell(1), buffer, size, false, GetNativeCell(4));
+	SetNativeString(2, buffer, size);
+	return cells;
 }
 
 public any Native_GetTotalItems(Handle plugin, int numParams)
