@@ -801,6 +801,9 @@ public Action Hook_OnCrateHit(int entity, int &attacker, int &inflictor, float &
 			particleRemoveTime = 10.0;
 			CreateTimer(4.0, Timer_UltraRareResponse, GetClientUserId(attacker), TIMER_FLAG_NO_MAPCHANGE);
 			g_iPlayerUnusualsUnboxed[attacker]++;
+			if (IsPlayerSurvivor(attacker, false))
+				ShareUnusualWithBench();
+			
 			if (g_iPlayerUnusualsUnboxed[attacker] >= 3)
 			{
 				TriggerAchievement(attacker, ACHIEVEMENT_LUCKY);

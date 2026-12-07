@@ -1016,6 +1016,26 @@ void GiveBenchTeleporterRewards()
 	}
 }
 
+// 1 in Survivor count chance that a random benched player gets an Unusual too
+void ShareUnusualWithBench()
+{
+	if (g_iSurvivorCount <= 0 || GetRandomInt(1, g_iSurvivorCount) != 1)
+		return;
+	
+	int clients[MAXPLAYERS], count;
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		if (GetBenchInventoryIndex(i) >= 0)
+			clients[count++] = i;
+	}
+	
+	if (count == 0)
+		return;
+	
+	int client = clients[GetRandomInt(0, count-1)];
+	GiveBenchItem(client, GetBenchInventoryIndex(client), GetRandomItemEx(Quality_Unusual));
+}
+
 void GiveBenchItemToAll(int item)
 {
 	for (int i = 1; i <= MaxClients; i++)
