@@ -2270,6 +2270,7 @@ public Action OnRoundEnd(Event event, const char[] name, bool dontBroadcast)
 	int winningTeam = event.GetInt("team");
 	if (winningTeam == TEAM_SURVIVOR)
 	{
+		RoundUpBenchCredit();
 		for (int i = 1; i <= MaxClients; i++)
 		{
 			if (!IsClientInGame(i) || !IsPlayerSurvivor(i))

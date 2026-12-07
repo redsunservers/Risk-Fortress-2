@@ -182,4 +182,6 @@ public void Output_OnSkeletonKingDeath(const char[] output, int caller, int acti
 			PrintCenterText(i, "%t", "GargoyleKeyAward");
 		}
 	}
+	
+	GiveBenchItemToAll(Item_HauntedKey);
 }

@@ -465,6 +465,8 @@ methodmap RF2_Object_Teleporter < RF2_Object_Base
 			g_flPlayerTimeSinceLastItemPickup[i] = GetTickedTime(); // so players aren't instantly penalized for not picking up items
 		}
 		
+		GiveBenchTeleporterRewards();
+		
 		int boss = MaxClients+1;
 		while ((boss = FindEntityByClassname(boss, "headless_hatman")) != INVALID_ENT)
 		{

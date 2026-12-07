@@ -939,15 +939,10 @@ void ShareItemWithBench()
 	if (!g_cvBenchItemShare.BoolValue || g_iSurvivorCount <= 0 || !g_hPlayerSteamIDToInventoryIndex)
 		return;
 	
-	char steamId[MAX_AUTHID_LENGTH], itemName[128], qualityTag[32];
 	for (int i = 1; i <= MaxClients; i++)
 	{
-		if (!IsClientInGame(i) || IsFakeClient(i) || GetClientTeam(i) != TEAM_ENEMY)
-			continue;
-		
-		int invIndex = -1;
-		if (!GetClientAuthId(i, AuthId_Steam2, steamId, sizeof(steamId))
-			|| !g_hPlayerSteamIDToInventoryIndex.GetValue(steamId, invIndex) || invIndex < 0)
+		int invIndex = GetBenchInventoryIndex(i);
+		if (invIndex < 0)
 			continue;
 		
 		g_flSaveDataBenchCredit[invIndex] += 1.0 / float(g_iSurvivorCount);
@@ -955,19 +950,136 @@ void ShareItemWithBench()
 			continue;
 		
 		g_flSaveDataBenchCredit[invIndex] -= 1.0;
-		int item = RollBenchCrateItem(i, invIndex);
-		if (item <= Item_Null)
+		GiveBenchItem(i, invIndex, RollBenchCrateItem(i, invIndex));
+	}
+}
+
+// At stage end, half an item or more of bench credit rounds up to a full item
+void RoundUpBenchCredit()
+{
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		int invIndex = GetBenchInventoryIndex(i);
+		if (invIndex < 0 || g_flSaveDataBenchCredit[invIndex] < 0.5)
 			continue;
 		
-		if (IsEquipmentItem(item))
-			g_iSaveDataEquipmentItem[invIndex] = item;
-		else
-			g_iSaveDataItem[invIndex][item]++;
+		g_flSaveDataBenchCredit[invIndex] = 0.0;
+		GiveBenchItem(i, invIndex, RollBenchCrateItem(i, invIndex));
+	}
+}
+
+// Saved inventory of a benched BLU human, or -1
+int GetBenchInventoryIndex(int client)
+{
+	if (!g_cvBenchItemShare.BoolValue || !g_hPlayerSteamIDToInventoryIndex
+		|| !IsClientInGame(client) || IsFakeClient(client) || GetClientTeam(client) != TEAM_ENEMY)
+		return -1;
+	
+	char steamId[MAX_AUTHID_LENGTH];
+	int invIndex = -1;
+	if (!GetClientAuthId(client, AuthId_Steam2, steamId, sizeof(steamId))
+		|| !g_hPlayerSteamIDToInventoryIndex.GetValue(steamId, invIndex))
+		return -1;
+	
+	return invIndex;
+}
+
+void GiveBenchItem(int client, int invIndex, int item)
+{
+	if (item <= Item_Null)
+		return;
+	
+	if (IsEquipmentItem(item))
+		g_iSaveDataEquipmentItem[invIndex] = item;
+	else
+		g_iSaveDataItem[invIndex][item]++;
+	
+	char itemName[128], qualityTag[32];
+	GetItemName(item, itemName, sizeof(itemName));
+	GetQualityColorTag(GetItemQuality(item), qualityTag, sizeof(qualityTag));
+	RF2_PrintToChat(client, "%t", "BenchItemShare", qualityTag, itemName);
+	LogMessage("[Queue] Bench share: %L got %s", client, itemName);
+}
+
+// Gives each benched player their own Teleporter event reward
+void GiveBenchTeleporterRewards()
+{
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		int invIndex = GetBenchInventoryIndex(i);
+		if (invIndex < 0)
+			continue;
 		
-		GetItemName(item, itemName, sizeof(itemName));
-		GetQualityColorTag(GetItemQuality(item), qualityTag, sizeof(qualityTag));
-		RF2_PrintToChat(i, "%t", "BenchItemShare", qualityTag, itemName);
-		LogMessage("[Queue] Bench share: %L got %s", i, itemName);
+		GiveBenchItem(i, invIndex, GetRandomInt(1, 10) <= 2
+			? GetRandomCollectorItem(GetBenchCollectorClass(i, invIndex))
+			: GetRandomItemEx(Quality_Genuine));
+	}
+}
+
+void GiveBenchItemToAll(int item)
+{
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		int invIndex = GetBenchInventoryIndex(i);
+		if (invIndex >= 0)
+			GiveBenchItem(i, invIndex, item);
+	}
+}
+
+// Forfeit recipient: -2 none, -1 Survivor, else benched player's inventory
+int GetForfeitRecipient(int client, int forfeiter, int forfeiterInv)
+{
+	if (client == forfeiter || !IsClientInGame(client))
+		return -2;
+	
+	if (IsPlayerSurvivor(client, false))
+		return -1;
+	
+	int invIndex = GetBenchInventoryIndex(client);
+	return invIndex >= 0 && invIndex != forfeiterInv ? invIndex : -2;
+}
+
+int GetForfeitRecipientQualityCount(int client, int recipient, int quality)
+{
+	if (recipient < 0)
+		return GetPlayerItemsOfQuality(client, quality);
+	
+	int total;
+	for (int i = 1; i < GetTotalItems(); i++)
+	{
+		if (GetItemQuality(i) == quality)
+			total += g_iSaveDataItem[recipient][i];
+	}
+	
+	return total;
+}
+
+int GetForfeitCollectorItem(int client)
+{
+	int invIndex = GetBenchInventoryIndex(client);
+	return GetRandomCollectorItem(invIndex >= 0 ? GetBenchCollectorClass(client, invIndex) : TF2_GetPlayerClass(client));
+}
+
+bool ForfeitRecipientHasEquipment(int client)
+{
+	int invIndex = GetBenchInventoryIndex(client);
+	return invIndex >= 0 ? g_iSaveDataEquipmentItem[invIndex] != Item_Null : GetPlayerEquipmentItem(client) != Item_Null;
+}
+
+void GiveForfeitItem(int client, int item)
+{
+	int invIndex = GetBenchInventoryIndex(client);
+	if (invIndex < 0)
+	{
+		GiveItem(client, item);
+	}
+	else if (IsEquipmentItem(item))
+	{
+		g_iSaveDataEquipmentItem[invIndex] = item;
+	}
+	else
+	{
+		g_iSaveDataItem[invIndex][item]++;
 	}
 }
 
@@ -1030,7 +1142,7 @@ static int GetBenchCrateWeight(int type, bool hasEquipment)
 }
 
 // Class with the most Collector's items in the saved inventory, else the current class.
-static TFClassType GetBenchCollectorClass(int client, int invIndex)
+TFClassType GetBenchCollectorClass(int client, int invIndex)
 {
 	int counts[TF_CLASSES];
 	for (int i = 1; i < GetTotalItems(); i++)
@@ -1317,12 +1429,13 @@ void ForfeitItems(int client)
 			int lowestCount = -1;
 			for (int c = 1; c <= MaxClients; c++)
 			{
-				if (client == c || !IsClientInGame(c) || !IsPlayerSurvivor(c, false))
+				int recipient = GetForfeitRecipient(c, client, g_iPlayerInventoryIndex[client]);
+				if (recipient == -2)
 					continue;
 				
 				players.Push(c);
 				players.SwapAt(GetRandomInt(0, players.Length-1), GetRandomInt(0, players.Length-1));
-				int count = GetPlayerItemsOfQuality(c, i);
+				int count = GetForfeitRecipientQualityCount(c, recipient, i);
 				if (poorestPlayer == INVALID_ENT || count < lowestCount)
 				{
 					poorestPlayer = c;
@@ -1335,7 +1448,7 @@ void ForfeitItems(int client)
 				int chosenItem;
 				if (i == Quality_Collectors)
 				{
-					chosenItem = GetRandomCollectorItem(TF2_GetPlayerClass(poorestPlayer));
+					chosenItem = GetForfeitCollectorItem(poorestPlayer);
 				}
 				else if (i == Quality_Haunted || i == Quality_HauntedStrange)
 				{
@@ -1348,7 +1461,7 @@ void ForfeitItems(int client)
 				}
 				
 				itemPool.Erase(0);
-				GiveItem(poorestPlayer, chosenItem);
+				GiveForfeitItem(poorestPlayer, chosenItem);
 				itemCounts[poorestPlayer][i]++;
 			}
 		}
@@ -1358,7 +1471,7 @@ void ForfeitItems(int client)
 	
 	for (int i = 1; i <= MaxClients; i++)
 	{
-		if (client == i || !IsClientInGame(i) || !IsPlayerSurvivor(i, false))
+		if (client == i || !IsClientInGame(i))
 			continue;
 
 		for (int q = 1; q < Quality_MaxValid; q++)
@@ -1382,9 +1495,9 @@ void ForfeitItems(int client)
 		{
 			int randomPlayer = players.Get(GetRandomInt(0, players.Length-1));
 			players.Erase(players.FindValue(randomPlayer));
-			if (GetPlayerEquipmentItem(randomPlayer) == Item_Null)
+			if (!ForfeitRecipientHasEquipment(randomPlayer))
 			{
-				GiveItem(randomPlayer, equipment, 1);
+				GiveForfeitItem(randomPlayer, equipment);
 				break;
 			}
 		}
@@ -1434,12 +1547,13 @@ void ForfeitItemsByInvIndex(int index)
 			int lowestCount = -1;
 			for (int c = 1; c <= MaxClients; c++)
 			{
-				if (!IsClientInGame(c) || !IsPlayerSurvivor(c, false))
+				int recipient = GetForfeitRecipient(c, INVALID_ENT, index);
+				if (recipient == -2)
 					continue;
 				
 				players.Push(c);
 				players.SwapAt(GetRandomInt(0, players.Length-1), GetRandomInt(0, players.Length-1));
-				int count = GetPlayerItemsOfQuality(c, i);
+				int count = GetForfeitRecipientQualityCount(c, recipient, i);
 				if (poorestPlayer == INVALID_ENT || count < lowestCount)
 				{
 					poorestPlayer = c;
@@ -1452,7 +1566,7 @@ void ForfeitItemsByInvIndex(int index)
 				int chosenItem;
 				if (i == Quality_Collectors)
 				{
-					chosenItem = GetRandomCollectorItem(TF2_GetPlayerClass(poorestPlayer));
+					chosenItem = GetForfeitCollectorItem(poorestPlayer);
 				}
 				else if (i == Quality_Haunted || i == Quality_HauntedStrange)
 				{
@@ -1465,7 +1579,7 @@ void ForfeitItemsByInvIndex(int index)
 				}
 				
 				itemPool.Erase(0);
-				GiveItem(poorestPlayer, chosenItem);
+				GiveForfeitItem(poorestPlayer, chosenItem);
 				itemCounts[poorestPlayer][i]++;
 			}
 			else
@@ -1493,7 +1607,7 @@ void ForfeitItemsByInvIndex(int index)
 	delete snapshot;
 	for (int i = 1; i <= MaxClients; i++)
 	{
-		if (!IsClientInGame(i) || !IsPlayerSurvivor(i, false))
+		if (!IsClientInGame(i))
 			continue;
 		
 		for (int q = 1; q < Quality_MaxValid; q++)
@@ -1517,9 +1631,9 @@ void ForfeitItemsByInvIndex(int index)
 		{
 			int randomPlayer = players.Get(GetRandomInt(0, players.Length-1));
 			players.Erase(players.FindValue(randomPlayer));
-			if (GetPlayerEquipmentItem(randomPlayer) == Item_Null)
+			if (!ForfeitRecipientHasEquipment(randomPlayer))
 			{
-				GiveItem(randomPlayer, equipment, 1);
+				GiveForfeitItem(randomPlayer, equipment);
 				break;
 			}
 		}
