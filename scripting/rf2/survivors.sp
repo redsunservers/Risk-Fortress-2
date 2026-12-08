@@ -447,7 +447,7 @@ void FormatQueueHud(int client, char[] buffer, int size, int &r, int &g, int &b)
 {
 	if (IsPlayerMinion(client))
 	{
-		Format(buffer, size, "%T", "MinionHud", client, buffer);
+		Format(buffer, size, "%T", g_iPlayerSurvivorIndex[client] >= 0 ? "MinionHud" : "MinionHudLate", client, buffer);
 	}
 	
 	int points = RF2_GetSurvivorPoints(client);

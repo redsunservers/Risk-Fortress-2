@@ -411,6 +411,12 @@
         "en"        "{1}You are a Minion: you died this stage.\nYou can still help your team and open crates!\n"
     }
     
+    "MinionHudLate"
+    {
+        "#format"   "{1:s}"
+        "en"        "{1}You are a Minion: you were not a Survivor this stage.\nYou can help your team, but crates open once you are a Survivor.\n"
+    }
+    
     "MinionHudNext"
     {
         "#format"   "{1:s},{2:d}"
