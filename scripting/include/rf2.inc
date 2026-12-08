@@ -644,6 +644,22 @@ native float RF2_GetPlayerCash(int client);
  */
 native bool RF2_GetPlayerItemShare(int client, int &taken, int &limit);
 
+/**
+ * Returns whether the game is in Waiting for Players (pre-round).
+ */
+native bool RF2_IsWaitingForPlayers();
+
+/**
+ * Gets the inventory saved for a player, which is loaded when they become a Survivor.
+ *
+ * @param client	Player index.
+ * @param items		Item counts, indexed by item.
+ * @param size		Size of the items array.
+ * @param equipment	Equipment item.
+ * @return			Saved Survivor level, 0 if the player has no saved inventory.
+ */
+native int RF2_GetSavedInventory(int client, int[] items, int size, int &equipment);
+
 native int RF2_HealPlayer(int client, int amount, bool allowOverheal=false, float maxOverheal=1.5, bool display=true);
 
 native void RF2_UpdatePlayerFireRate(int client);

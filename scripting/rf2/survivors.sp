@@ -1224,7 +1224,8 @@ TFClassType GetBenchCollectorClass(int client, int invIndex)
 	return best;
 }
 
-int PickInventoryIndex(int client)
+// Inventory slot saved for this player, -1 if none
+int FindSavedInventoryIndex(int client)
 {
 	int index = -1;
 	char steamId[MAX_AUTHID_LENGTH], name[MAX_NAME_LENGTH];
@@ -1241,6 +1242,12 @@ int PickInventoryIndex(int client)
 		g_hPlayerNameToInventoryIndex.GetValue(name, index);
 	}
 	
+	return index;
+}
+
+int PickInventoryIndex(int client)
+{
+	int index = FindSavedInventoryIndex(client);
 	if (index == -1) // we don't have an inventory, pick an empty one
 	{
 		for (int i = 0; i < MAX_INVENTORIES; i++)

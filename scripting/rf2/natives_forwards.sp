@@ -57,6 +57,8 @@ void LoadNatives()
 	CreateNative("RF2_AddPlayerCash", Native_AddPlayerCash);
 	CreateNative("RF2_GetPlayerCash", Native_GetPlayerCash);
 	CreateNative("RF2_GetPlayerItemShare", Native_GetPlayerItemShare);
+	CreateNative("RF2_IsWaitingForPlayers", Native_IsWaitingForPlayers);
+	CreateNative("RF2_GetSavedInventory", Native_GetSavedInventory);
 	CreateNative("RF2_HealPlayer", Native_HealPlayer);
 	CreateNative("RF2_UpdatePlayerFireRate", Native_UpdatePlayerFireRate);
 	CreateNative("RF2_CalculatePlayerMaxSpeed", Native_CalculatePlayerMaxSpeed);
@@ -418,6 +420,22 @@ public any Native_GetPlayerItemShare(Handle plugin, int numParams)
 	SetNativeCellRef(2, g_iPlayerItemsTaken[index]);
 	SetNativeCellRef(3, g_iPlayerItemLimit[index]);
 	return true;
+}
+
+public any Native_IsWaitingForPlayers(Handle plugin, int numParams)
+{
+	return g_bWaitingForPlayers;
+}
+
+public any Native_GetSavedInventory(Handle plugin, int numParams)
+{
+	int index = FindSavedInventoryIndex(GetNativeCell(1));
+	if (index == -1)
+		return 0;
+	
+	SetNativeArray(2, g_iSaveDataItem[index], imin(GetNativeCell(3), MAX_ITEMS));
+	SetNativeCellRef(4, g_iSaveDataEquipmentItem[index]);
+	return g_iSaveDataLevel[index];
 }
 
 public any Native_AddPlayerCash(Handle plugin, int numParams)

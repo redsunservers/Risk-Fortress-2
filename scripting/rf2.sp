@@ -4133,6 +4133,9 @@ public Action Timer_PlayerHud(Handle timer)
 				AppendLoadingPlayerNames(text, sizeof(text));
 			}
 			
+			if (FindSavedInventoryIndex(i) != -1)
+				Format(text, sizeof(text), "%s\n%t", text, "WaitingScrapHint");
+			
 			SetHudTextParams(-1.0, 0.4, 0.15, color[0], color[1], color[2], color[3]);
 			ShowSyncHudText(i, g_hMainHudSync, text);
 			continue;
@@ -5375,6 +5378,12 @@ public Action OnClientCommandKeyValues(int client, KeyValues kv)
 
 Action OnCallForMedic(int client, bool canHold=false)
 {
+	if (g_bWaitingForPlayers)
+	{
+		RF2_Object_Scrapper.ShowSavedScrapMenu(client);
+		return Plugin_Continue;
+	}
+	
 	if (!IsPlayerAlive(client))
 	{
 		int target = GetSpectateTarget(client);

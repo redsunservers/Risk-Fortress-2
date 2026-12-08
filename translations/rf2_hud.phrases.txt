@@ -22,6 +22,11 @@
         "en"        "Ready to Start\nType /rf2_skipwait"
     }
     
+    "WaitingScrapHint"
+    {
+        "en"        "Press MEDIC (E) to scrap items"
+    }
+    
     "SurvivorHudText"
     {
         "#format"   "{1:d},{2:s},{3:02d},{4:02d},{5:d},{6:d},{7:.0f},{8:.0f},{9:s},{10:t},{11:s}"
