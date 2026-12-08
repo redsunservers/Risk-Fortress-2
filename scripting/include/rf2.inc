@@ -746,6 +746,31 @@ native void RF2_SetGlobalProcCoeff(float value);
  */
 native void RF2_ReloadPlugin(bool changeMap=true);
 
+/**
+ * Checks if an item can drop from the item pool.
+ *
+ * @param item		Item index.
+ * @return True if the item is in the drop pool.
+ */
+native bool RF2_IsItemInDropPool(int item);
+
+/**
+ * Picks a random drop-pool item of a quality (falls back to Normal if none exist).
+ *
+ * @param quality		Item quality.
+ * @return Item index.
+ */
+native int RF2_GetRandomItem(int quality);
+
+/**
+ * Gives a Survivor enough XP to gain levels.
+ *
+ * @param client		Survivor client index.
+ * @param levels		Number of levels to gain.
+ * @noreturn
+ */
+native void RF2_LevelUpSurvivor(int client, int levels);
+
 /** 
  * Called when a player's fire rate is calculated
  * 
@@ -980,5 +1005,8 @@ public void __pl_rf2_SetNTVOptional()
 	MarkNativeAsOptional("RF2_IsSurvivorIndexValid");
 	MarkNativeAsOptional("RF2_DoExplosionEffect");
 	MarkNativeAsOptional("RF2_ReloadPlugin");
+	MarkNativeAsOptional("RF2_IsItemInDropPool");
+	MarkNativeAsOptional("RF2_GetRandomItem");
+	MarkNativeAsOptional("RF2_LevelUpSurvivor");
 }
 #endif
