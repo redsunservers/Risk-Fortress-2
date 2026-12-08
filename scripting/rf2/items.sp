@@ -4,6 +4,8 @@
 #define MAX_UNUSUAL_EFFECTS 64
 
 int g_iItemCount;
+ArrayList g_hPendingCustomItems;
+bool g_bRetryingCustomItems;
 int g_iBeamModel;
 
 int g_iPlayerItem[MAXPLAYERS][MAX_ITEMS];
@@ -167,6 +169,17 @@ int LoadItems(const char[] customPath="")
 		delete iter;
 		if (!found)
 		{
+			// Gamemode loaders queue subplugins after rf2.smx; retry next frame
+			if (!g_bRetryingCustomItems && !strcmp2(requiredPlugin, "my_plugin_name.smx"))
+			{
+				if (!g_hPendingCustomItems)
+					g_hPendingCustomItems = new ArrayList(PLATFORM_MAX_PATH);
+
+				g_hPendingCustomItems.PushString(config);
+				delete itemKey;
+				return 0;
+			}
+
 			if (!strcmp2(requiredPlugin, "my_plugin_name.smx"))
 			{
 				LogError("[LoadItems] Required plugin \"%s\" for custom items file \"%s\" not found. Skipping.", requiredPlugin, config);
@@ -338,6 +351,30 @@ void LoadCustomItems()
 	}
 	
 	PrintToServer("[RF2] Items loaded: %i (%i custom)", g_iItemCount, count);
+	if (g_hPendingCustomItems && g_hPendingCustomItems.Length > 0)
+		RequestFrame(Frame_RetryCustomItems);
+}
+
+static void Frame_RetryCustomItems()
+{
+	if (!g_hPendingCustomItems)
+		return;
+
+	int count;
+	char config[PLATFORM_MAX_PATH];
+	g_bRetryingCustomItems = true;
+	for (int i = 0; i < g_hPendingCustomItems.Length; i++)
+	{
+		g_hPendingCustomItems.GetString(i, config, sizeof(config));
+		LogMessage("Retrying custom items file: %s", config);
+		count += LoadItems(config);
+	}
+
+	g_bRetryingCustomItems = false;
+	delete g_hPendingCustomItems;
+	PrintToServer("[RF2] Items loaded: %i (%i custom, late)", g_iItemCount, count);
+	if (count > 0)
+		CreateItemTablesIfConnected();
 }
 
 void CheckForDuplicateSectionNames()

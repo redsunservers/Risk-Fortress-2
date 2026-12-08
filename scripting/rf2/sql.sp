@@ -308,6 +308,12 @@ void AddItemToSQL(int client, int item)
 	g_hObtainedItems[client].PushString(g_szItemSectionName[item]);
 }
 
+void CreateItemTablesIfConnected()
+{
+	if (g_hDataBase)
+		CreateItemTables();
+}
+
 void CreateItemTables()
 {
 	Transaction action = new Transaction();
