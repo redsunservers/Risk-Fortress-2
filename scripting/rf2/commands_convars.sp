@@ -208,6 +208,7 @@ public Action Command_ReloadItems(int client, int args)
 	}
 	
 	LoadItems();
+	CreateItemTablesIfConnected();
 	RF2_ReplyToCommand(client, "%t", "ItemsReloaded");
 	return Plugin_Handled;
 }
