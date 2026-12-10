@@ -4204,7 +4204,7 @@ public Action Timer_PlayerHud(Handle timer)
 				else
 				{
 					text = "Victory";
-					if (IsPlayerSurvivor(i))
+					if (IsPlayerSurvivor(i, false))
 					{
 						TriggerAchievement(i, ACHIEVEMENT_BEATGAME);
 						if (RF2_GetDifficulty() >= DIFFICULTY_STEEL)
