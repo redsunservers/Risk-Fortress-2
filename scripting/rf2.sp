@@ -4114,7 +4114,7 @@ public Action Timer_PlayerHud(Handle timer)
 		{
 			static char text[512];
 			static int color[4];
-			int totalPlayers = GetTotalHumans(false);
+			int totalPlayers = GetTotalHumans(true) + GetAwaitedLoadingPlayers();
 			int connectedPlayers = GetTotalHumans(true);
 			if (connectedPlayers >= totalPlayers)
 			{
