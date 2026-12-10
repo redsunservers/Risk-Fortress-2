@@ -170,6 +170,7 @@ bool g_bPlayerHeadshotBleeding[MAXPLAYERS];
 bool g_bPlayerDoUnstuckChecks[MAXPLAYERS];
 bool g_bPlayerHawkHaste[MAXPLAYERS];
 bool g_bPlayerForcedLaugh[MAXPLAYERS];
+bool g_bPlayerMonarchJump[MAXPLAYERS];
 
 float g_flPlayerXP[MAXPLAYERS];
 float g_flPlayerNextLevelXP[MAXPLAYERS] = {100.0, ...};
@@ -218,6 +219,7 @@ float g_flPlayerOSPTime[MAXPLAYERS];
 float g_flPlayerOSPCooldown[MAXPLAYERS];
 float g_flPlayerWrenchCharge[MAXPLAYERS];
 float g_flPlayerNextWrenchChargeTime[MAXPLAYERS];
+float g_flPlayerMonarchCooldown[MAXPLAYERS];
 
 int g_iPlayerInventoryIndex[MAXPLAYERS] = {-1, ...};
 int g_iPlayerLevel[MAXPLAYERS] = {1, ...};
@@ -4404,6 +4406,10 @@ public Action Timer_PlayerHud(Handle timer)
 			{
 				Format(miscText, sizeof(miscText), "%t", "CaberCooldown", miscText, FloatAbs(g_flPlayerCaberRechargeAt[i]-GetGameTime()));
 			}
+			else if (class == TFClass_Scout && g_flPlayerMonarchCooldown[i] > GetTickedTime())
+			{
+				Format(miscText, sizeof(miscText), "%t", "MonarchCooldown", miscText, FloatAbs(g_flPlayerMonarchCooldown[i]-GetTickedTime()));
+			}
 			else if (class == TFClass_Sniper)
 			{
 				int rifle = GetPlayerWeaponSlot(i, WeaponSlot_Primary);
@@ -5744,6 +5750,12 @@ public void Hook_PreThink(int client)
 
 		if ((GetEntityFlags(client) & FL_ONGROUND))
 		{
+			if (g_iPlayerAirDashCounter[client] > 0 && PlayerHasItem(client, ItemScout_MonarchWings) && g_bPlayerMonarchJump[client])
+			{
+				g_flPlayerMonarchCooldown[client] = GetTickedTime() + GetItemMod(ItemScout_MonarchWings, 4);	
+			}
+			
+			g_bPlayerMonarchJump[client] = false;
 			g_iPlayerAirDashCounter[client] = 0;
 			if (g_iPlayerGoombaChain[client] > 0 && !IsValidClient(GetEntPropEnt(client, Prop_Send, "m_hGroundEntity")))
 			{
