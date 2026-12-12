@@ -5,6 +5,21 @@
 
 static int g_Achievement[MAXPLAYERS][MAX_ACHIEVEMENTS];
 static GlobalForward g_fwAchievementProgress;
+static GlobalForward g_fwUnlockedAchievementTriggered;
+
+static void FireUnlockedAchievementTriggered(int client, int achievement)
+{
+	if (!g_fwUnlockedAchievementTriggered)
+		g_fwUnlockedAchievementTriggered = new GlobalForward("RF2_OnUnlockedAchievementTriggered", ET_Ignore, Param_Cell, Param_String, Param_Cell);
+
+	char name[64];
+	GetAchievementInternalName(achievement, name, sizeof(name));
+	Call_StartForward(g_fwUnlockedAchievementTriggered);
+	Call_PushCell(client);
+	Call_PushString(name);
+	Call_PushCell(GetAchievementGoal(achievement));
+	Call_Finish();
+}
 
 static void FireAchievementProgress(int client, int achievement)
 {
@@ -23,8 +38,14 @@ static void FireAchievementProgress(int client, int achievement)
 
 stock void TriggerAchievement(int client, int achievement)
 {
-	if (IsFakeClient(client) || IsAchievementUnlocked(client, achievement))
+	if (IsFakeClient(client))
 		return;
+	
+	if (IsAchievementUnlocked(client, achievement))
+	{
+		FireUnlockedAchievementTriggered(client, achievement);
+		return;
+	}
 	
 	int progress = GetAchievementProgress(client, achievement);
 	int cap = GetAchievementGoal(achievement);
