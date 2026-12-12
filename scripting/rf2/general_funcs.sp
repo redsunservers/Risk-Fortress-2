@@ -143,10 +143,14 @@ void GameOver()
 
 void GameVictory()
 {
-	if (g_bGameOver)
+	if (g_bGameOver || g_bGameWon)
 		return;
 
 	g_bGameWon = true;
+	Call_StartForward(g_fwOnGameVictory);
+	Call_PushCell(g_iStagesCompleted + 1); // The final stage has not reached OnMapEnd yet
+	Call_PushCell(g_iDifficultyLevel);
+	Call_Finish();
 	PrintToServer("[RF2] Victory");
 	if (IsServerAutoRestartEnabled())
 	{

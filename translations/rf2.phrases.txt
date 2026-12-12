@@ -1,5 +1,19 @@
 "Phrases"
 {
+	"AutoScrapper"
+	{
+		"en" "Autoscrapper settings"
+	}
+	"AutoScrapperTitle"
+	{
+		"en" "Autoscrapper\nSelected items are scrapped in full next time you open a scrapper.\n"
+	}
+	"AutoScrapperResult"
+	{
+		"#format" "{1:d}"
+		"en" "Autoscrapper scrapped {1} item(s)."
+	}
+
 	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	// GENERAL GAMEPLAY PHRASES
 	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

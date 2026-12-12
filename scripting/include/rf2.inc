@@ -892,6 +892,12 @@ forward Action RF2_OnChangeLevel(const char[] map, const char[] reason);
  */
 forward Action RF2_OnGameOver();
 
+/** Fired once when the run is won, before run-end rotation. Includes the final stage. */
+forward void RF2_OnGameVictory(int completedStages, int difficulty);
+
+/** Copies selected autoscrap item IDs into items; returns the number copied. */
+native int RF2_GetAutoScrapItems(int client, int[] items, int size);
+
 // Called right before RF2 applies its server ConVars on a map.
 forward void RF2_OnApplyConVars();
 
@@ -994,6 +1000,7 @@ public void __pl_rf2_SetNTVOptional()
 	MarkNativeAsOptional("RF2_AddPlayerCash");
 	MarkNativeAsOptional("RF2_GetPlayerCash");
 	MarkNativeAsOptional("RF2_GetPlayerItemShare");
+	MarkNativeAsOptional("RF2_GetAutoScrapItems");
 	MarkNativeAsOptional("RF2_HealPlayer");
 	MarkNativeAsOptional("RF2_UpdatePlayerFireRate");
 	MarkNativeAsOptional("RF2_CalculatePlayerMaxSpeed");

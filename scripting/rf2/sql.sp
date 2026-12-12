@@ -5,6 +5,8 @@ static Database g_hDataBase;
 static bool g_bIsDataBaseCached[MAXPLAYERS];
 static bool g_bMySQL;
 ArrayList g_hObtainedItems[MAXPLAYERS];
+static StringMap g_mAutoScrap[MAXPLAYERS];
+static bool g_bAutoScrapLoaded[MAXPLAYERS];
 
 void CreateSQL()
 {
@@ -46,6 +48,7 @@ void CreateSQL()
 		action.AddQuery(formatter);
 	}
 
+	action.AddQuery("CREATE TABLE IF NOT EXISTS rf2_autoscrap (steamid INTEGER NOT NULL, item VARCHAR(64) NOT NULL, PRIMARY KEY (steamid, item));");
 	base.Execute(action, Database_Success, Database_FailHandle, base);
 	RegAdminCmd("rf2_transfer_database", Command_TransferDatabase, ADMFLAG_ROOT);
 }
@@ -105,6 +108,7 @@ static void Database_RetryClient(Database db, any data, int numQueries, const ch
 public void OnClientAuthorized(int client, const char[] auth)
 {
 	ResetAchievementProgress(client);
+	ResetAutoScrapPreferences(client);
 	if (!g_hDataBase || IsFakeClient(client))
 	{
 		return;
@@ -115,6 +119,10 @@ public void OnClientAuthorized(int client, const char[] auth)
 	{
 		return;
 	}
+
+	char query[128];
+	FormatEx(query, sizeof(query), "SELECT item FROM rf2_autoscrap WHERE steamid = %d;", id);
+	g_hDataBase.Query(Database_SetupAutoScrap, query, GetClientUserId(client));
 
 	Transaction action = new Transaction();
 	char formatter[256], name[64];
@@ -192,6 +200,7 @@ static void Database_SetupItems(Database db, any data, int numQueries, DBResultS
 
 void DataBase_OnDisconnected(int client)
 {
+	ResetAutoScrapPreferences(client);
 	if (!g_hDataBase || IsFakeClient(client) || !g_bIsDataBaseCached[client])
 	{
 		if (g_hObtainedItems[client])
@@ -382,4 +391,70 @@ static void Database_TransferSuccess(Database db, any data, int numQueries, DBRe
 {
 	PrintToServer("Done");
 	DoDatabaseTransfer();
+}
+
+static void Database_SetupAutoScrap(Database db, DBResultSet results, const char[] error, any userid)
+{
+	int client = GetClientOfUserId(userid);
+	if (!client)
+		return;
+	if (!results)
+	{
+		LogError("Autoscrapper preferences: %s", error);
+		return;
+	}
+
+	delete g_mAutoScrap[client];
+	g_mAutoScrap[client] = new StringMap();
+	char key[64];
+	while (results.FetchRow())
+	{
+		results.FetchString(0, key, sizeof(key));
+		g_mAutoScrap[client].SetValue(key, true);
+	}
+	g_bAutoScrapLoaded[client] = true;
+}
+
+bool IsAutoScrapEnabled(int client, int item)
+{
+	int enabled;
+	return g_bAutoScrapLoaded[client] && g_mAutoScrap[client]
+		&& g_mAutoScrap[client].GetValue(g_szItemSectionName[item], enabled);
+}
+
+void ToggleAutoScrap(int client, int item)
+{
+	if (!g_bAutoScrapLoaded[client] || !g_hDataBase)
+		return;
+
+	char key[129], query[384];
+	g_hDataBase.Escape(g_szItemSectionName[item], key, sizeof(key));
+	if (IsAutoScrapEnabled(client, item))
+	{
+		g_mAutoScrap[client].Remove(g_szItemSectionName[item]);
+		FormatEx(query, sizeof(query), "DELETE FROM rf2_autoscrap WHERE steamid = %d AND item = '%s';", GetSteamAccountID(client), key);
+	}
+	else
+	{
+		g_mAutoScrap[client].SetValue(g_szItemSectionName[item], true);
+		FormatEx(query, sizeof(query), "REPLACE INTO rf2_autoscrap (steamid, item) VALUES (%d, '%s');", GetSteamAccountID(client), key);
+	}
+	g_hDataBase.Query(Database_AutoScrapSaved, query, _, DBPrio_High);
+}
+
+static void Database_AutoScrapSaved(Database db, DBResultSet results, const char[] error, any data)
+{
+	if (!results)
+		LogError("Saving autoscrapper preferences: %s", error);
+}
+
+bool IsAutoScrapReady(int client)
+{
+	return g_bAutoScrapLoaded[client];
+}
+
+void ResetAutoScrapPreferences(int client)
+{
+	delete g_mAutoScrap[client];
+	g_bAutoScrapLoaded[client] = false;
 }

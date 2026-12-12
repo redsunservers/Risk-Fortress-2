@@ -59,6 +59,7 @@ void LoadNatives()
 	CreateNative("RF2_GetPlayerItemShare", Native_GetPlayerItemShare);
 	CreateNative("RF2_IsWaitingForPlayers", Native_IsWaitingForPlayers);
 	CreateNative("RF2_GetSavedInventory", Native_GetSavedInventory);
+	CreateNative("RF2_GetAutoScrapItems", Native_GetAutoScrapItems);
 	CreateNative("RF2_HealPlayer", Native_HealPlayer);
 	CreateNative("RF2_UpdatePlayerFireRate", Native_UpdatePlayerFireRate);
 	CreateNative("RF2_CalculatePlayerMaxSpeed", Native_CalculatePlayerMaxSpeed);
@@ -86,6 +87,7 @@ void LoadForwards()
 	g_fwGracePeriodEnded = new GlobalForward("RF2_OnGracePeriodEnd", ET_Ignore);
 	g_fwOnChangeLevel = new GlobalForward("RF2_OnChangeLevel", ET_Hook, Param_String, Param_String);
 	g_fwOnGameOver = new GlobalForward("RF2_OnGameOver", ET_Hook);
+	g_fwOnGameVictory = new GlobalForward("RF2_OnGameVictory", ET_Ignore, Param_Cell, Param_Cell);
 	g_fwOnApplyConVars = new GlobalForward("RF2_OnApplyConVars", ET_Ignore);
 	g_fwOnResetConVars = new GlobalForward("RF2_OnResetConVars", ET_Hook);
 	g_fwOnTakeDamage = new GlobalForward("RF2_OnTakeDamage", ET_Hook, Param_Cell, Param_CellByRef, Param_CellByRef, Param_FloatByRef, Param_CellByRef, 
@@ -463,6 +465,26 @@ public any Native_GetPlayerItemShare(Handle plugin, int numParams)
 public any Native_IsWaitingForPlayers(Handle plugin, int numParams)
 {
 	return g_bWaitingForPlayers;
+}
+
+public any Native_GetAutoScrapItems(Handle plugin, int numParams)
+{
+	int client = GetNativeCell(1);
+	if (client < 1 || client > MaxClients)
+		return ThrowNativeError(SP_ERROR_NATIVE, "Invalid client index %d", client);
+
+	int items[MAX_ITEMS], count;
+	int size = imin(GetNativeCell(3), MAX_ITEMS);
+	if (size <= 0)
+		return 0;
+	for (int item = 1; item < GetTotalItems() && count < size; item++)
+	{
+		if (IsScrappableItem(item) && IsAutoScrapEnabled(client, item))
+			items[count++] = item;
+	}
+	if (count > 0)
+		SetNativeArray(2, items, count);
+	return count;
 }
 
 public any Native_GetSavedInventory(Handle plugin, int numParams)

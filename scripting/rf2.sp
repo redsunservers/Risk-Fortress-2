@@ -346,6 +346,7 @@ GlobalForward g_fwGracePeriodStart;
 GlobalForward g_fwGracePeriodEnded;
 GlobalForward g_fwOnChangeLevel;
 GlobalForward g_fwOnGameOver;
+GlobalForward g_fwOnGameVictory;
 GlobalForward g_fwOnApplyConVars;
 GlobalForward g_fwOnResetConVars;
 GlobalForward g_fwOnTakeDamage;
@@ -1688,6 +1689,7 @@ public void OnAllPluginsLoaded()
 
 public void OnClientConnected(int client)
 {
+	ResetAutoScrapPreferences(client);
 	if (g_bPluginEnabled && !IsFakeClient(client))
 	{
 		UpdateBotQuota();

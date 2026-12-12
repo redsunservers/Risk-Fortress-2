@@ -3,6 +3,7 @@
 
 #define MODEL_SCRAPPER "models/props_trainyard/blast_furnace_skybox002.mdl"
 static CEntityFactory g_Factory;
+static bool g_bAutoScrapSavedMenu[MAXPLAYERS];
 
 methodmap RF2_Object_Scrapper < RF2_Object_Base
 {
@@ -36,9 +37,11 @@ methodmap RF2_Object_Scrapper < RF2_Object_Base
 	
 	public static void ShowScrapMenu(int client, bool message=true)
 	{
+		if (message)
+			RunAutoScrapper(client, false);
 		Menu menu = new Menu(Menu_ItemScrapper);
 		menu.SetTitle("%T", "ScrapTitle", client);
-		int count, item;
+		int item;
 		char info[8], display[128], itemName[64], qualityName[32];
 		bool collector;
 		TFClassType class = TF2_GetPlayerClass(client);
@@ -70,28 +73,22 @@ methodmap RF2_Object_Scrapper < RF2_Object_Base
 			}
 			
 			menu.AddItem(info, display);
-			count++;
 		}
 
 		delete itemList;
-		if (count > 0)
-		{
-			menu.DisplayAt(client, g_iPlayerLastScrapMenuItem[client], 12);
-		}
-		else if (message)
-		{
-			EmitSoundToClient(client, SND_NOPE);
-			PrintCenterText(client, "%t", "NothingToScrap");
-		}
+		AddAutoScrapperMenuItem(menu, client);
+		menu.DisplayAt(client, imin(g_iPlayerLastScrapMenuItem[client], menu.ItemCount - 1), 12);
 	}
 	
 	// Pre-round: scraps the player's saved inventory directly
 	public static void ShowSavedScrapMenu(int client, bool message=true)
 	{
+		if (message)
+			RunAutoScrapper(client, true);
 		int index = FindSavedInventoryIndex(client);
 		Menu menu = new Menu(Menu_SavedItemScrapper);
 		menu.SetTitle("%T", "ScrapTitle", client);
-		int count, item;
+		int item;
 		char info[8], display[128], itemName[64], qualityName[32];
 		ArrayList itemList = GetSortedItemList(true, false);
 		for (int i = 0; index != -1 && i < itemList.Length; i++)
@@ -113,23 +110,11 @@ methodmap RF2_Object_Scrapper < RF2_Object_Base
 			}
 			
 			menu.AddItem(info, display);
-			count++;
 		}
 		
 		delete itemList;
-		if (count > 0)
-		{
-			menu.DisplayAt(client, g_iPlayerLastScrapMenuItem[client], 12);
-		}
-		else
-		{
-			delete menu;
-			if (message)
-			{
-				EmitSoundToClient(client, SND_NOPE);
-				PrintCenterText(client, "%t", "NothingToScrap");
-			}
-		}
+		AddAutoScrapperMenuItem(menu, client);
+		menu.DisplayAt(client, imin(g_iPlayerLastScrapMenuItem[client], menu.ItemCount - 1), 12);
 	}
 }
 
@@ -218,7 +203,12 @@ public int Menu_ItemScrapper(Menu menu, MenuAction action, int param1, int param
 			char info[32];
 			menu.GetItem(param2, info, sizeof(info));
 			int item = StringToInt(info);
-			if (strcmp2(info, "scrap_collectors"))
+			if (StrEqual(info, "autoscrapper"))
+			{
+				g_bAutoScrapSavedMenu[param1] = false;
+				ShowAutoScrapperMenu(param1);
+			}
+			else if (strcmp2(info, "scrap_collectors"))
 			{
 				int total, count;
 				TFClassType class = TF2_GetPlayerClass(param1);
@@ -309,9 +299,15 @@ public int Menu_SavedItemScrapper(Menu menu, MenuAction action, int param1, int 
 		case MenuAction_Select:
 		{
 			g_iPlayerLastScrapMenuItem[param1] = GetMenuSelectionPosition();
-			char info[8];
+			char info[32];
 			menu.GetItem(param2, info, sizeof(info));
 			int item = StringToInt(info);
+			if (StrEqual(info, "autoscrapper"))
+			{
+				g_bAutoScrapSavedMenu[param1] = true;
+				ShowAutoScrapperMenu(param1);
+				return 0;
+			}
 			int index = FindSavedInventoryIndex(param1);
 			if (!g_bWaitingForPlayers || index == -1 || !SavedInventoryHasItem(index, item))
 				return 0;
@@ -344,4 +340,128 @@ public int Menu_SavedItemScrapper(Menu menu, MenuAction action, int param1, int 
 	}
 	
 	return 0;
+}
+
+// Use the same eligible item pool for settings and automatic processing.
+bool IsScrappableItem(int item)
+{
+	if (item <= Item_Null || item >= GetTotalItems() || IsScrapItem(item)
+		|| GetItemQuality(item) == Quality_Community || GetItemQuality(item) == Quality_Strange)
+		return false;
+
+	int rewards[2];
+	return (g_bItemInDropPool[item] || g_bItemForceShowInInventory[item]) && GetScrapRewards(item, rewards) > 0;
+}
+
+static void AddAutoScrapperMenuItem(Menu menu, int client)
+{
+	char display[128];
+	FormatEx(display, sizeof(display), "%T", "AutoScrapper", client);
+	menu.InsertItem(0, "autoscrapper", display, IsAutoScrapReady(client) ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+}
+
+static void ShowAutoScrapperMenu(int client, int position=0)
+{
+	Menu menu = new Menu(Menu_AutoScrapper);
+	menu.SetTitle("%T", "AutoScrapperTitle", client);
+	menu.ExitBackButton = true;
+	ArrayList items = GetSortedItemList(true, false);
+	char info[8], display[160], name[64], quality[32];
+	for (int i = 0; i < items.Length; i++)
+	{
+		int item = items.Get(i);
+		if (!IsScrappableItem(item))
+			continue;
+
+		IntToString(item, info, sizeof(info));
+		GetItemName(item, name, sizeof(name), false, client);
+		GetQualityName(GetItemQuality(item), quality, sizeof(quality), client);
+		FormatEx(display, sizeof(display), "[%s] %s (%s)", IsAutoScrapEnabled(client, item) ? "X" : " ", name, quality);
+		menu.AddItem(info, display, IsAutoScrapReady(client) ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+	}
+	delete items;
+	menu.DisplayAt(client, position, MENU_TIME_FOREVER);
+}
+
+public int Menu_AutoScrapper(Menu menu, MenuAction action, int client, int selection)
+{
+	if (action == MenuAction_Select)
+	{
+		char info[8];
+		menu.GetItem(selection, info, sizeof(info));
+		int item = StringToInt(info);
+		if (IsScrappableItem(item))
+			ToggleAutoScrap(client, item);
+		ShowAutoScrapperMenu(client, GetMenuSelectionPosition());
+	}
+	else if (action == MenuAction_Cancel && selection == MenuCancel_ExitBack)
+	{
+		g_iPlayerLastScrapMenuItem[client] = 0;
+		if (g_bAutoScrapSavedMenu[client])
+			RF2_Object_Scrapper.ShowSavedScrapMenu(client, false);
+		else
+			RF2_Object_Scrapper.ShowScrapMenu(client, false);
+	}
+	else if (action == MenuAction_End)
+	{
+		delete menu;
+	}
+	return 0;
+}
+
+static void RunAutoScrapper(int client, bool saved)
+{
+	if (!IsAutoScrapReady(client) || (saved ? !g_bWaitingForPlayers : !IsPlayerSurvivor(client)))
+		return;
+
+	int index = saved ? FindSavedInventoryIndex(client) : -1;
+	if (saved && index == -1)
+		return;
+
+	int total, rewardTotals[MAX_ITEMS];
+	for (int item = 1; item < GetTotalItems(); item++)
+	{
+		if (!IsScrappableItem(item) || !IsAutoScrapEnabled(client, item))
+			continue;
+
+		int count;
+		if (saved)
+			count = IsEquipmentItem(item) ? view_as<int>(g_iSaveDataEquipmentItem[index] == item) : g_iSaveDataItem[index][item];
+		else
+			count = IsEquipmentItem(item) ? view_as<int>(g_iPlayerEquipmentItem[client] == item) : GetPlayerItemCount(client, item, true);
+		if (count <= 0)
+			continue;
+
+		if (saved)
+		{
+			if (IsEquipmentItem(item))
+				g_iSaveDataEquipmentItem[index] = Item_Null;
+			else
+				g_iSaveDataItem[index][item] = 0;
+		}
+		else
+			GiveItem(client, item, -count);
+
+		int rewards[2];
+		int rewardCount = GetScrapRewards(item, rewards);
+		for (int i = 0; i < rewardCount; i++)
+			rewardTotals[rewards[i]] += count;
+		total += count;
+	}
+
+	// Grant after scanning, so scrap output can never be processed again.
+	for (int item = 1; item < GetTotalItems(); item++)
+	{
+		if (rewardTotals[item] <= 0)
+			continue;
+		if (saved)
+			g_iSaveDataItem[index][item] += rewardTotals[item];
+		else
+			GiveItem(client, item, rewardTotals[item], true);
+	}
+	if (total > 0)
+	{
+		EmitSoundToClient(client, SND_USE_SCRAPPER);
+		RF2_PrintToChat(client, "%t", "AutoScrapperResult", total);
+	}
 }
