@@ -391,3 +391,249 @@ public MRESReturn DHook_OnWrenchHitDispenser(int entity, DHookReturn returnVal, 
 	
 	return MRES_Ignored;
 }
+
+static bool FindSetupBuildingSpot(const float from[3], const float spot[3], const float mins[3], const float maxs[3], float result[3])
+{
+	float hullMins[3], check[3], fromCenter[3];
+	CopyVectors(mins, hullMins);
+	hullMins[2] += maxs[2] * 0.5;
+	TR_TraceHullFilter(spot, spot, hullMins, maxs, MASK_PLAYERSOLID, TraceFilter_WallsOnly);
+	if (TR_DidHit())
+		return false;
+	
+	CopyVectors(from, fromCenter);
+	fromCenter[2] += 40.0;
+	CopyVectors(spot, check);
+	check[2] += 40.0;
+	TR_TraceRayFilter(fromCenter, check, MASK_PLAYERSOLID_BRUSHONLY, RayType_EndPoint, TraceFilter_WallsOnly);
+	if (TR_DidHit())
+		return false;
+	
+	TR_TraceRayFilter(check, {90.0, 0.0, 0.0}, MASK_PLAYERSOLID_BRUSHONLY, RayType_Infinite, TraceFilter_WallsOnly);
+	TR_GetEndPosition(result);
+	return GetVectorDistance(check, result) < 120.0;
+}
+
+static void GetSetupBuildingBounds(int building, TFObjectType type, float mins[3], float maxs[3])
+{
+	if (building != INVALID_ENT)
+	{
+		GetEntPropVector(building, Prop_Send, "m_vecMins", mins);
+		GetEntPropVector(building, Prop_Send, "m_vecMaxs", maxs);
+		return;
+	}
+	
+	mins[0] = -20.0;
+	mins[1] = -20.0;
+	mins[2] = 0.0;
+	maxs[0] = 20.0;
+	maxs[1] = 20.0;
+	maxs[2] = type == TFObject_Sentry ? 66.0 : 55.0;
+}
+
+static int SpawnSetupBuilding(int client, TFObjectType type, const float pos[3], const float angles[3])
+{
+	int index = type == TFObject_Sentry ? 0 : 1;
+	if (!g_hSDKObjectStartPlacement[index] || !g_hSDKObjectStartBuilding[index])
+		return INVALID_ENT;
+	
+	int building = CreateEntityByName(type == TFObject_Sentry ? "obj_sentrygun" : "obj_dispenser");
+	if (building == INVALID_ENT)
+		return INVALID_ENT;
+	
+	SetEntPropEnt(building, Prop_Send, "m_hBuilder", client);
+	SetEntProp(building, Prop_Send, "m_iObjectMode", 0);
+	TeleportEntity(building, pos, angles);
+	DispatchSpawn(building);
+	SDKCall(g_hSDKObjectStartPlacement[index], building, client);
+	TeleportEntity(building, pos, angles);
+	int metal = GetEntProp(client, Prop_Send, "m_iAmmo", _, TFAmmoType_Metal);
+	SetEntProp(client, Prop_Send, "m_iAmmo", 10000, _, TFAmmoType_Metal);
+	bool built = SDKCall(g_hSDKObjectStartBuilding[index], building, client);
+	SetEntProp(client, Prop_Send, "m_iAmmo", metal, _, TFAmmoType_Metal);
+	if (!built)
+	{
+		if (IsValidEntity(building))
+			RemoveEntity(building);
+		
+		return INVALID_ENT;
+	}
+	
+	return building;
+}
+
+int DoSetupBuildingLayout(int client)
+{
+	float pos[3], angles[3], fwd[3], right[3], dispPos[3], spot[3], mins[3], maxs[3];
+	GetClientAbsOrigin(client, pos);
+	GetClientEyeAngles(client, angles);
+	angles[0] = 0.0;
+	angles[2] = 0.0;
+	GetAngleVectors(angles, fwd, right, NULL_VECTOR);
+	NormalizeVector(fwd, fwd);
+	NormalizeVector(right, right);
+	
+	bool canBuild = IsPlayerSurvivor(client) && !IsPlayerMinion(client);
+	bool moved;
+	CopyVectors(pos, dispPos);
+	int dispenser = GetBuiltObject(client, TFObject_Dispenser);
+	bool dispenserBusy = dispenser != INVALID_ENT && (IsBuildingCarried(dispenser) || GetEntProp(dispenser, Prop_Send, "m_bHasSapper"));
+	if (dispenserBusy)
+		dispenser = INVALID_ENT;
+	
+	if (!dispenserBusy && (dispenser != INVALID_ENT || canBuild))
+	{
+		GetSetupBuildingBounds(dispenser, TFObject_Dispenser, mins, maxs);
+		const float offset = 64.0;
+		float dirs[3][2] = {{-1.0, 0.0}, {0.0, -1.0}, {0.0, 1.0}};
+		bool found;
+		for (int i = 0; i < sizeof(dirs) && !found; i++)
+		{
+			for (int k = 0; k < 3; k++)
+				spot[k] = pos[k] + (fwd[k] * dirs[i][0] + right[k] * dirs[i][1]) * offset;
+			
+			found = FindSetupBuildingSpot(pos, spot, mins, maxs, dispPos);
+		}
+		
+		if (!found)
+			return BUILDING_TELE_FAIL_TRACE;
+		
+		if (dispenser != INVALID_ENT)
+			TeleportEntity(dispenser, dispPos, angles);
+		else
+			dispenser = SpawnSetupBuilding(client, TFObject_Dispenser, dispPos, angles);
+		
+		if (dispenser != INVALID_ENT)
+		{
+			TE_TFParticle("eyeboss_tp_player", dispPos);
+			EmitAmbientGameSound("Building_Teleporter.Send", dispPos);
+			moved = true;
+		}
+		else
+		{
+			CopyVectors(pos, dispPos);
+		}
+	}
+	
+	float radius = 150.0;
+	if (dispenser != INVALID_ENT)
+	{
+		RF2_DispenserShield shield = GetDispenserShield(dispenser);
+		if (shield.IsValid())
+		{
+			float shieldMaxs[3];
+			shield.GetPropVector(Prop_Send, "m_vecMaxs", shieldMaxs);
+			if (fmax(shieldMaxs[0], shieldMaxs[1]) > 100.0)
+				radius = fmax(shieldMaxs[0], shieldMaxs[1]);
+		}
+	}
+	
+	int sentries[MAXPLAYERS];
+	int sentryCount;
+	int entity = MaxClients+1;
+	while ((entity = FindEntityByClassname(entity, "obj_sentrygun")) != INVALID_ENT && sentryCount < sizeof(sentries))
+	{
+		if (GetEntPropEnt(entity, Prop_Send, "m_hBuilder") != client || IsBuildingCarried(entity) || GetEntProp(entity, Prop_Send, "m_bHasSapper"))
+			continue;
+		
+		if (!IsSentryDisposable(entity) && sentryCount > 0)
+		{
+			sentries[sentryCount++] = sentries[0];
+			sentries[0] = entity;
+		}
+		else
+		{
+			sentries[sentryCount++] = entity;
+		}
+	}
+	
+	int toBuild;
+	if (canBuild)
+	{
+		int maxSentries = 1;
+		if (PlayerHasItem(client, ItemEngi_HeadOfDefense) && CanUseCollectorItem(client, ItemEngi_HeadOfDefense))
+			maxSentries += CalcItemModInt(client, ItemEngi_HeadOfDefense, 0);
+		
+		toBuild = imax(0, maxSentries - GetPlayerBuildingCount(client, TFObject_Sentry));
+	}
+	
+	int order[MAXPLAYERS*2];
+	int orderCount;
+	bool hasMain = sentryCount > 0 && !IsSentryDisposable(sentries[0]);
+	if (!hasMain && toBuild > 0)
+	{
+		order[orderCount++] = INVALID_ENT;
+		toBuild--;
+	}
+	
+	for (int i = 0; i < sentryCount && orderCount < sizeof(order); i++)
+		order[orderCount++] = sentries[i];
+	
+	for (int i = 0; i < toBuild && orderCount < sizeof(order); i++)
+		order[orderCount++] = INVALID_ENT;
+	
+	float slotYaw[128], slotDist[128];
+	bool slotUsed[128];
+	int slotCount;
+	const float spacing = 55.0;
+	for (float ring = fmax(radius - 40.0, 90.0); ring >= 70.0 && slotCount < sizeof(slotYaw); ring -= spacing)
+	{
+		float step = RadToDeg(spacing / ring);
+		slotYaw[slotCount] = 0.0;
+		slotDist[slotCount++] = ring;
+		for (float a = step; a <= 110.0 && slotCount + 1 < sizeof(slotYaw); a += step)
+		{
+			slotYaw[slotCount] = a;
+			slotDist[slotCount++] = ring;
+			slotYaw[slotCount] = -a;
+			slotDist[slotCount++] = ring;
+		}
+	}
+	
+	for (int i = 0; i < orderCount; i++)
+	{
+		int sentry = order[i];
+		GetSetupBuildingBounds(sentry, TFObject_Sentry, mins, maxs);
+		bool placed, spawnFailed;
+		for (int s = 0; s < slotCount && !placed; s++)
+		{
+			if (slotUsed[s])
+				continue;
+			
+			float slotAngles[3], dir[3], ground[3];
+			slotAngles[1] = angles[1] - slotYaw[s];
+			GetAngleVectors(slotAngles, dir, NULL_VECTOR, NULL_VECTOR);
+			for (int k = 0; k < 2; k++)
+				spot[k] = dispPos[k] + dir[k] * slotDist[s];
+			
+			spot[2] = pos[2];
+			float dx = spot[0] - pos[0], dy = spot[1] - pos[1];
+			if (dx*dx + dy*dy < 56.0*56.0)
+				continue;
+			
+			if (!FindSetupBuildingSpot(dispPos, spot, mins, maxs, ground))
+				continue;
+			
+			if (sentry != INVALID_ENT)
+			{
+				TeleportEntity(sentry, ground, slotAngles);
+			}
+			else if (SpawnSetupBuilding(client, TFObject_Sentry, ground, slotAngles) == INVALID_ENT)
+			{
+				spawnFailed = true;
+				break;
+			}
+			
+			slotUsed[s] = true;
+			placed = true;
+			TE_TFParticle("eyeboss_tp_player", ground);
+			EmitAmbientGameSound("Building_Teleporter.Send", ground);
+			moved = true;
+		}
+		
+		if (spawnFailed || !placed && sentry == INVALID_ENT)
+			break;
+	}
+	
+	return moved ? BUILDING_TELE_SUCCESS : BUILDING_TELE_FAIL_TRACE;
+}

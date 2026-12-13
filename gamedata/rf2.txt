@@ -161,6 +161,26 @@
 				"linux64"	"@_ZN11CBaseObject12DoQuickBuildEb"
 				"windows64"	"\x48\x89\x5C\x24\x10\x57\x48\x83\xEC\x20\x80\xB9\x66\x0C\x00\x00\x00"
 			}
+			"CObjectSentrygun::StartPlacement"
+			{
+				"linux"		"@_ZN16CObjectSentrygun14StartPlacementEP9CTFPlayer"
+				"linux64"	"@_ZN16CObjectSentrygun14StartPlacementEP9CTFPlayer"
+			}
+			"CObjectDispenser::StartPlacement"
+			{
+				"linux"		"@_ZN11CBaseObject14StartPlacementEP9CTFPlayer"
+				"linux64"	"@_ZN11CBaseObject14StartPlacementEP9CTFPlayer"
+			}
+			"CObjectSentrygun::StartBuilding"
+			{
+				"linux"		"@_ZN16CObjectSentrygun13StartBuildingEP11CBaseEntity"
+				"linux64"	"@_ZN16CObjectSentrygun13StartBuildingEP11CBaseEntity"
+			}
+			"CObjectDispenser::StartBuilding"
+			{
+				"linux"		"@_ZN16CObjectDispenser13StartBuildingEP11CBaseEntity"
+				"linux64"	"@_ZN16CObjectDispenser13StartBuildingEP11CBaseEntity"
+			}
 			"CTFBot::RealizeSpy"
 			{
 				"linux"		"@_ZN6CTFBot10RealizeSpyEP9CTFPlayer"

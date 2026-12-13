@@ -303,6 +303,8 @@ Handle g_hEntityGlowResetTimer[MAX_EDICTS];
 // Gamedata handles
 Handle g_hSDKEquipWearable;
 Handle g_hSDKDoQuickBuild;
+Handle g_hSDKObjectStartPlacement[2];
+Handle g_hSDKObjectStartBuilding[2];
 Handle g_hSDKGetMaxHealth;
 Handle g_hSDKIntersects;
 Handle g_hSDKWeaponSwitch;
@@ -769,6 +771,28 @@ void LoadGameData()
 	if (!g_hSDKDoQuickBuild)
 	{
 		LogError("[SDK] Failed to create call for CBaseObject::DoQuickBuild");
+	}
+
+	char objectClasses[2][32] = {"CObjectSentrygun", "CObjectDispenser"};
+	for (int i = 0; i < 2; i++)
+	{
+		char name[64];
+		FormatEx(name, sizeof(name), "%s::StartPlacement", objectClasses[i]);
+		StartPrepSDKCall(SDKCall_Entity);
+		PrepSDKCall_SetFromConf(gamedata, SDKConf_Signature, name);
+		PrepSDKCall_AddParameter(SDKType_CBasePlayer, SDKPass_Pointer);
+		g_hSDKObjectStartPlacement[i] = EndPrepSDKCall();
+		if (!g_hSDKObjectStartPlacement[i])
+			LogError("[SDK] Failed to create call for %s", name);
+		
+		FormatEx(name, sizeof(name), "%s::StartBuilding", objectClasses[i]);
+		StartPrepSDKCall(SDKCall_Entity);
+		PrepSDKCall_SetFromConf(gamedata, SDKConf_Signature, name);
+		PrepSDKCall_AddParameter(SDKType_CBaseEntity, SDKPass_Pointer);
+		PrepSDKCall_SetReturnInfo(SDKType_Bool, SDKPass_Plain);
+		g_hSDKObjectStartBuilding[i] = EndPrepSDKCall();
+		if (!g_hSDKObjectStartBuilding[i])
+			LogError("[SDK] Failed to create call for %s", name);
 	}
 	
 	
@@ -9056,7 +9080,7 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float veloc
 	}
 	
 	if (!bot && buttons & IN_ATTACK2 && g_flPlayerNextWrenchChargeTime[client] <= GetTickedTime()
-		&& (GetBuiltObject(client, TFObject_Sentry) != INVALID_ENT || GetBuiltObject(client, TFObject_Dispenser) != INVALID_ENT))
+		&& (g_bGracePeriod && IsPlayerSurvivor(client) || GetBuiltObject(client, TFObject_Sentry) != INVALID_ENT || GetBuiltObject(client, TFObject_Dispenser) != INVALID_ENT))
 	{
 		if (TF2_GetPlayerClass(client) == TFClass_Engineer)
 		{
@@ -9075,10 +9099,10 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float veloc
 	{
 		if (g_flPlayerWrenchCharge[client] >= 100.0 && TF2_GetPlayerClass(client) == TFClass_Engineer)
 		{
-			int result = DoBuildingTeleport(client);
+			int result = g_bGracePeriod ? DoSetupBuildingLayout(client) : DoBuildingTeleport(client);
 			if (result == BUILDING_TELE_SUCCESS)
 			{
-				g_flPlayerNextWrenchChargeTime[client] = GetTickedTime() + 30.0;
+				g_flPlayerNextWrenchChargeTime[client] = GetTickedTime() + (g_bGracePeriod ? 1.0 : 30.0);
 			}
 			else if (result == BUILDING_TELE_FAIL_TRACE)
 			{
