@@ -34,6 +34,7 @@ void LoadCommandsAndCvars()
 	RegAdminCmd("rf2_load_enemies", Command_LoadEnemies, ADMFLAG_ROOT, "Loads an enemy configuration file.");
 	RegAdminCmd("rf2_load_bosses", Command_LoadBosses, ADMFLAG_ROOT, "Loads a boss configuration file.");
 	RegAdminCmd("rf2_changeteam", Command_ChangeTeam, ADMFLAG_SLAY);
+	RegAdminCmd("rf2_revive", Command_Revive, ADMFLAG_SLAY, "Revive a dead Survivor or minion as their Survivor. /rf2_revive <player>");
 	RegAdminCmd("rf2_testvote", Command_TestVote, ADMFLAG_ROOT);
 	
 	RegConsoleCmd("rf2_settings", Command_ClientSettings, "Configure your personal settings.");
@@ -2604,6 +2605,74 @@ public Action Command_ChangeTeam(int client, int args)
 		{
 			ChangeClientTeam(clients[i], GetCmdArgInt(2));
 		}
+	}
+	
+	return Plugin_Handled;
+}
+
+public Action Command_Revive(int client, int args)
+{
+	if (!g_bPluginEnabled)
+	{
+		RF2_ReplyToCommand(client, "%t", "PluginDisabled");
+		return Plugin_Handled;
+	}
+	
+	if (!g_bRoundActive || g_bGameOver || g_bGameWon)
+	{
+		RF2_ReplyToCommand(client, "%t", "WaitForRoundStart");
+		return Plugin_Handled;
+	}
+	
+	if (args < 1)
+	{
+		RF2_ReplyToCommand(client, "Usage: rf2_revive <player>");
+		return Plugin_Handled;
+	}
+	
+	char arg1[64], clientName[MAX_NAME_LENGTH];
+	bool multiLanguage;
+	int clients[MAXPLAYERS];
+	GetCmdArg(1, arg1, sizeof(arg1));
+	
+	int matches = ProcessTargetString(arg1, client, clients, sizeof(clients), 0, clientName, sizeof(clientName), multiLanguage);
+	if (matches < 1)
+	{
+		ReplyToTargetError(client, matches);
+		return Plugin_Handled;
+	}
+	
+	for (int i = 0; i < matches; i++)
+	{
+		int target = clients[i];
+		if (!IsPlayerSurvivor(target, false) || !IsPlayerMinion(target) && IsPlayerAlive(target))
+		{
+			RF2_ReplyToCommand(client, "{yellow}%N{default} is not a dead Survivor or minion.", target);
+			continue;
+		}
+		
+		float pos[3];
+		bool hasPos;
+		int anchor = IsValidClient(client) && IsPlayerAlive(client) && IsPlayerSurvivor(client) ? client : GetRandomPlayer(TEAM_SURVIVOR);
+		if (IsValidClient(anchor) && anchor != target && IsPlayerAlive(anchor) && !IsPlayerMinion(anchor))
+		{
+			GetEntPos(anchor, pos, true);
+			hasPos = true;
+		}
+		
+		if (IsPlayerAlive(target))
+			SilentlyKillPlayer(target);
+		
+		g_bPlayerSpawningAsMinion[target] = false;
+		SetVariantString("");
+		AcceptEntityInput(target, "SetCustomModel");
+		TF2_RespawnPlayer(target);
+		if (hasPos)
+			TeleportEntity(target, pos);
+		
+		TF2_AddCondition(target, TFCond_UberchargedCanteen, 5.0);
+		EmitSoundToAll(SND_REVIVE, target, _, SNDLEVEL_SCREAMING);
+		RF2_ReplyToCommand(client, "Revived {yellow}%N{default}.", target);
 	}
 	
 	return Plugin_Handled;
