@@ -5568,7 +5568,7 @@ public Action OnChangeTeam(int client, const char[] command, int args)
 			RF2_PrintToChat(client, "%t", "NoChangeTeam");
 			return Plugin_Handled;
 		}
-		else if (IsTeleporterBoss(client) || team == TEAM_SURVIVOR && IsPlayerAlive(client) && IsPlayerSurvivor(client) && !g_bGracePeriod)
+		else if (IsTeleporterBoss(client) || team == TEAM_SURVIVOR && IsPlayerSurvivor(client, false) && !g_bGracePeriod && (IsPlayerAlive(client) || newTeam == TEAM_ENEMY))
 		{
 			RF2_PrintToChat(client, "%t", "NoChangeTeam");
 			return Plugin_Handled;
