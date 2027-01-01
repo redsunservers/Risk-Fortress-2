@@ -543,9 +543,22 @@ int SpawnObjects()
 	int strangeCrateLimit = imax(imin(RoundToCeil(float(minCrates)*0.08), survivorCount), 4);
 	RF2_Object_Crate crate;
 	bool remove;
+	int spawnPointFails;
 	while (spawns < spawnCount+bonusCrates+extraMisc)
 	{
-		GetSpawnPoint(worldCenter, spawnPos, 0.0, distance, _, true);
+		if (!GetSpawnPoint(worldCenter, spawnPos, 0.0, distance, _, true))
+		{
+			spawnPointFails++;
+			if (spawnPointFails >= 5)
+			{
+				LogError("[SpawnObjects] No free spawn point found, stopped after %d of %d objects.", spawns, spawnCount+bonusCrates+extraMisc);
+				break;
+			}
+			
+			continue;
+		}
+		
+		spawnPointFails = 0;
 		if (attempts < 1000)
 		{
 			nearestObject = GetNearestEntity(spawnPos, "rf2_object*");
@@ -621,7 +634,11 @@ int SpawnObjects()
 	attempts = 0;
 	while (barrelSpawns < barrelCount && attempts < 100)
 	{
-		GetSpawnPoint(worldCenter, spawnPos, 0.0, distance, _, true);
+		if (!GetSpawnPoint(worldCenter, spawnPos, 0.0, distance, _, true))
+		{
+			break;
+		}
+		
 		nearestObject = GetNearestEntity(spawnPos, "rf2_object*");
 		if (nearestObject != INVALID_ENT)
 		{

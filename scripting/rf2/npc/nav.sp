@@ -50,6 +50,11 @@ int traceFlags=MASK_PLAYERSOLID, float zOffset=30.0, int spawnTarget=INVALID_ENT
 		}
 	}
 	
+	if (!area)
+	{
+		return NULL_AREA;
+	}
+	
 	SurroundingAreasCollector collector = TheNavMesh.CollectSurroundingAreas(area, maxDist, maxDist, maxDist);
 	int areaCount = collector.Count();
 	ArrayList areaArray = new ArrayList(1, areaCount);
@@ -70,6 +75,13 @@ int traceFlags=MASK_PLAYERSOLID, float zOffset=30.0, int spawnTarget=INVALID_ENT
 	
 	areaArray.Resize(validAreaCount);
 	area = NULL_AREA;
+	
+	if (validAreaCount <= 0)
+	{
+		delete collector;
+		delete areaArray;
+		return NULL_AREA;
+	}
 	
 	if (!doSpawnTrace)
 	{

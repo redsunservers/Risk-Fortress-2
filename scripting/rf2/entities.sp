@@ -502,6 +502,7 @@ public Action Timer_CashMagnet(Handle timer, int entity)
 		{
 			EmitGameSoundToAll("MVM.MoneyPickup", i);
 			PickupCash(i, entity);
+			return Plugin_Stop;
 		}
 		else if (PlayerHasItem(i, Item_BanditsBoots))
 		{

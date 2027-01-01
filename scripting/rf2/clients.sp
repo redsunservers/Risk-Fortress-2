@@ -61,6 +61,7 @@ void RefreshClient(int client, bool force=false)
 	g_bPlayerHealBurstCooldown[client] = false;
 	g_bPlayerRifleAutoFire[client] = false;
 	g_bPlayerMeleeMiss[client] = false;
+	SetAllInArray(g_bPlayerHadItem[client], sizeof(g_bPlayerHadItem[]), false);
 	g_szObjectiveHud[client] = "";
 	
 	if (!g_bMapChanging && IsClientInGame(client) && !IsSpecBot(client))
@@ -322,7 +323,7 @@ int HealPlayer(int client, int amount, bool allowOverheal=false, float maxOverhe
 	int health = GetClientHealth(client);
 	int maxHealth = RF2_GetCalculatedMaxHealth(client);
 	bool capOverheal = maxOverheal > 0.0;
-	if (IsCurseActive(client) && GetClientTeam(client) == TEAM_SURVIVOR)
+	if (IsCurseActive(Curse_Wounding) && GetClientTeam(client) == TEAM_SURVIVOR)
 	{
 		amount = RoundFloat(float(amount) * 0.7);
 	}
@@ -377,9 +378,9 @@ bool RollAttackCrit(int client, int damageType=DMG_GENERIC, int damageCustom=-1)
 	bool melee = damageType & DMG_MELEE && damageCustom != TF_CUSTOM_BACKSTAB;
 	rollTimes = GetPlayerLuckStat(client)+1;
 	
-	if (rollTimes < 0)
+	if (rollTimes < 1)
 	{
-		badRolls = rollTimes * -1;
+		badRolls = 1 - rollTimes;
 		rollTimes = 1;
 	}
 	

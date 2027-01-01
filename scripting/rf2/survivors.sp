@@ -553,6 +553,7 @@ void LoadSurvivorInventory(int client, int index)
 	if (GetPlayerEquipmentItem(client) != Item_Null && PlayerHasItem(client, Item_BatteryCanteens))
 	{
 		g_flPlayerEquipmentItemCooldown[client] = GetPlayerEquipmentItemCooldown(client);
+		g_bPlayerEquipmentCooldownActive[client] = true;
 		CreateTimer(0.1, Timer_EquipmentCooldown, GetClientUserId(client), TIMER_REPEAT|TIMER_FLAG_NO_MAPCHANGE);
 	}
 	
@@ -862,7 +863,10 @@ void SpawnMinion(int client)
 		GetWorldCenter(center);
 	}
 	
-	GetSpawnPoint(center, pos, 0.0, 10000.0, _, _, _, _, _, 30.0);
+	if (!GetSpawnPoint(center, pos, 0.0, 10000.0, _, _, _, _, _, 30.0))
+	{
+		CopyVectors(center, pos);
+	}
 	TFClassType class = view_as<TFClassType>(GetEntProp(client, Prop_Send, "m_iDesiredPlayerClass"));
 	if (class == TFClass_Unknown)
 	{
@@ -1065,7 +1069,7 @@ void ShareBenchPillarOfHats()
 			g_iSaveDataMetalDropped[invIndex] = 0;
 		}
 		
-		int limit = RoundToFloor(GetItemMod(Item_PillarOfHats, 4) * float(count));
+		int limit = RoundToFloor(GetItemMod(Item_PillarOfHats, 3) + GetItemMod(Item_PillarOfHats, 4) * float(count-1));
 		for (int m = 0; m < 3 && g_iSaveDataMetalDropped[invIndex] < limit; m++)
 		{
 			g_flSaveDataMetalCredit[invIndex][m] += GetItemMod(Item_PillarOfHats, m) * float(count) / float(g_iSurvivorCount);
@@ -1464,6 +1468,22 @@ void RunAbsenceCheck()
 
 void ForfeitItems(int client)
 {
+	bool hasRecipient;
+	for (int c = 1; c <= MaxClients; c++)
+	{
+		if (GetForfeitRecipient(c, client, g_iPlayerInventoryIndex[client]) != -2)
+		{
+			hasRecipient = true;
+			break;
+		}
+	}
+	
+	if (!hasRecipient)
+	{
+		RF2_PrintToChat(client, "%t", "ForfeitNoRecipients");
+		return;
+	}
+	
 	int itemCounts[MAXPLAYERS][Quality_MaxValid];
 	ArrayList players = new ArrayList();
 	for (int i = 1; i < Quality_MaxValid; i++)
@@ -1533,6 +1553,10 @@ void ForfeitItems(int client)
 				itemPool.Erase(0);
 				GiveForfeitItem(poorestPlayer, chosenItem);
 				itemCounts[poorestPlayer][i]++;
+			}
+			else
+			{
+				break;
 			}
 		}
 		

@@ -314,6 +314,7 @@ methodmap RF2_Object_Teleporter < RF2_Object_Base
 			const float zOffset = 25.0;
 			CNavArea area;
 			float time;
+			int placeAttempts;
 			
 			if (hhhSpawnCount + eyeSpawnCount >= 5)
 			{
@@ -329,8 +330,24 @@ methodmap RF2_Object_Teleporter < RF2_Object_Base
 			while (hhhSpawnCount > 0 || eyeSpawnCount > 0)
 			{
 				area = GetSpawnPoint(pos, resultPos, 0.0, this.Radius*1.5, -1, true, mins, maxs, MASK_NPCSOLID, zOffset);
-				if (area)
+				bool placeBoss = true;
+				if (!area)
 				{
+					placeAttempts++;
+					if (placeAttempts < 3)
+					{
+						placeBoss = false;
+					}
+					else
+					{
+						CopyVectors(pos, resultPos);
+						resultPos[2] += zOffset;
+					}
+				}
+				
+				if (placeBoss)
+				{
+					placeAttempts = 0;
 					if (hhhSpawnCount > 0)
 					{
 						boss = CreateEntityByName("headless_hatman");
@@ -345,7 +362,7 @@ methodmap RF2_Object_Teleporter < RF2_Object_Base
 					
 					TeleportEntity(boss, resultPos);
 					// this is really just to prevent earrape, especially with Monoculus...
-					CreateTimer(time, Timer_DelayHalloweenBossSpawn, boss, TIMER_FLAG_NO_MAPCHANGE);
+					CreateTimer(time, Timer_DelayHalloweenBossSpawn, EntIndexToEntRef(boss), TIMER_FLAG_NO_MAPCHANGE);
 					time += 0.3;
 				}
 			}
@@ -674,6 +691,9 @@ static Action Timer_TeleporterThink(Handle timer, int entity)
 
 static void Timer_DelayHalloweenBossSpawn(Handle timer, int entity)
 {
+	if ((entity = EntRefToEntIndex(entity)) == INVALID_ENT)
+		return;
+	
 	DispatchSpawn(entity);
 	int health = 3000 + ((RF2_GetEnemyLevel()-1) * 500);
 	SetEntProp(entity, Prop_Data, "m_iMaxHealth", health);

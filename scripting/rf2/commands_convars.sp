@@ -2284,7 +2284,22 @@ public int Menu_ForfeitConfirm(Menu menu, MenuAction action, int param1, int par
 			menu.GetItem(param2, info, sizeof(info));
 			if (info[0] == 'y')
 			{
-				ForfeitItems(param1);
+				if (!g_bRoundActive)
+				{
+					RF2_PrintToChat(param1, "%t", "WaitForRoundStart");
+				}
+				else if (!IsPlayerSurvivor(param1, false))
+				{
+					RF2_PrintToChat(param1, "%t", "ForfeitNotSurvivor");
+				}
+				else if (g_bDisableItemDropping)
+				{
+					RF2_PrintToChat(param1, "%t", "ForfeitNoDropping");
+				}
+				else
+				{
+					ForfeitItems(param1);
+				}
 			}
 		}
 

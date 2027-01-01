@@ -1789,10 +1789,11 @@ void SummonTeleporterBosses(RF2_Object_Teleporter teleporter)
 	for (int i = 0; i < players.Length; i++)
 	{
 		int client = players.Get(i);
-		g_bPlayerInSpawnQueue[client] = true;
 		int randomBoss = GetRandomBoss();
 		if (randomBoss == -1)
 			continue;
+		
+		g_bPlayerInSpawnQueue[client] = true;
 
 		// don't spawn all the bosses at once, as it will cause client crashes if there are too many
 		DataPack pack;

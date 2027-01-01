@@ -7,6 +7,7 @@ static bool g_bMySQL;
 ArrayList g_hObtainedItems[MAXPLAYERS];
 static StringMap g_mAutoScrap[MAXPLAYERS];
 static bool g_bAutoScrapLoaded[MAXPLAYERS];
+static int g_iDataBaseRetryCount[MAXPLAYERS];
 
 void CreateSQL()
 {
@@ -91,7 +92,11 @@ static void FormatUpsert(char[] buffer, int size, const char[] table, const char
 static void Database_FailHandle(Database db, any data, int numQueries, const char[] error, int failIndex, any[] queryData)
 {
 	LogError(error);
-	CloseHandle(data);
+	Handle hndl = data;
+	if (hndl != null)
+	{
+		CloseHandle(hndl);
+	}
 }
 
 static void Database_RetryClient(Database db, any data, int numQueries, const char[] error, int failIndex, any[] queryData)
@@ -99,13 +104,36 @@ static void Database_RetryClient(Database db, any data, int numQueries, const ch
 	int client = GetClientOfUserId(data);
 	if (IsValidClient(client))
 	{
-		OnClientAuthorized(client, error);
+		g_iDataBaseRetryCount[client]++;
+		float delay = fmin(5.0 * float(g_iDataBaseRetryCount[client]), 60.0);
+		CreateTimer(delay, Timer_DatabaseRetryClient, data, TIMER_FLAG_NO_MAPCHANGE);
 	}
 
 	LogError(error);
 }
 
+static void Timer_DatabaseRetryClient(Handle timer, int userid)
+{
+	int client = GetClientOfUserId(userid);
+	if (IsValidClient(client))
+	{
+		Database_LoadClient(client);
+	}
+}
+
 public void OnClientAuthorized(int client, const char[] auth)
+{
+	g_bIsDataBaseCached[client] = false;
+	g_iDataBaseRetryCount[client] = 0;
+	if (g_hObtainedItems[client])
+	{
+		delete g_hObtainedItems[client];
+	}
+	
+	Database_LoadClient(client);
+}
+
+static void Database_LoadClient(int client)
 {
 	ResetAchievementProgress(client);
 	ResetAutoScrapPreferences(client);
