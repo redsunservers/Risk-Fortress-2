@@ -27,10 +27,10 @@ bool RandChanceIntEx(int client, int min, int max, int goal, int &result=0)
 	int rollTimes = 1 + GetPlayerLuckStat(client);
 	bool success;
 	
-	if (rollTimes < 0)
+	if (rollTimes < 1)
 	{
 		// We are unlucky. Roll once. To succeed, we must roll as many successful rolls as we have bad rolls.
-		badRolls = rollTimes * -1;
+		badRolls = 1 - rollTimes;
 		rollTimes = 1;
 	}
 	
@@ -63,10 +63,10 @@ bool RandChanceFloatEx(int client, float min, float max, float goal, float &resu
 	int badRolls;
 	bool success;
 	
-	if (rollTimes < 0)
+	if (rollTimes < 1)
 	{
 		// We are unlucky. Roll once. To succeed, we must roll as many successful rolls as we have bad rolls.
-		badRolls = rollTimes * -1;
+		badRolls = 1 - rollTimes;
 		rollTimes = 1;
 	}
 	

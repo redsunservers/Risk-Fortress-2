@@ -9,6 +9,9 @@ bool g_bRetryingCustomItems;
 int g_iBeamModel;
 
 int g_iPlayerItem[MAXPLAYERS][MAX_ITEMS];
+bool g_bPlayerHadItem[MAXPLAYERS][MAX_ITEMS];
+int g_iTeddyWrenchRef[MAXPLAYERS] = {INVALID_ENT, ...};
+float g_flTeddyBaseConstructRate[MAXPLAYERS];
 int g_iPlayerEquipmentItem[MAXPLAYERS];
 int g_iItemSchemaIndex[MAX_ITEMS] = {-1, ...};
 int g_iItemQuality[MAX_ITEMS] = {Quality_None, ...};
@@ -759,6 +762,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 					{
 						TF2Attrib_SetByName(primary, "projectile penetration", value);
 					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(primary, "projectile penetration");
+					}
 				}
 				
 				if (secondary != INVALID_ENT)
@@ -766,6 +773,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 					if (PlayerHasItem(client, item))
 					{
 						TF2Attrib_SetByName(secondary, "projectile penetration", value);
+					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(secondary, "projectile penetration");
 					}
 				}
 			}
@@ -871,6 +882,11 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 				TF2Attrib_SetByName(client, "increased jump height", jumpHeightAmount);
 				TF2Attrib_SetByName(client, "increased air control", airControlAmount);
 			}
+			else if (g_bPlayerHadItem[client][item])
+			{
+				TF2Attrib_RemoveByName(client, "increased jump height");
+				TF2Attrib_RemoveByName(client, "increased air control");
+			}
 		}
 		case Item_MisfortuneFedora:
 		{
@@ -897,6 +913,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 				TF2Attrib_SetByName(client, "airblast vulnerability multiplier", pushForce);
 				//TF2Attrib_SetByName(client, "damage force increase", pushForce);
 			}
+			else if (g_bPlayerHadItem[client][item])
+			{
+				TF2Attrib_RemoveByName(client, "airblast vulnerability multiplier");
+			}
 		}
 		case ItemEngi_Teddy:
 		{
@@ -906,7 +926,28 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 			{
 				maxMetal += CalcItemMod(client, item, 0);
 				float constructRate = 1.0 + CalcItemMod(client, item, 1);
+				int wrenchRef = EntIndexToEntRef(wrench);
+				if (g_iTeddyWrenchRef[client] != wrenchRef)
+				{
+					Address baseAttrib = TF2Attrib_GetByName(wrench, "Construction rate increased");
+					g_flTeddyBaseConstructRate[client] = baseAttrib ? TF2Attrib_GetValue(baseAttrib) : 0.0;
+					g_iTeddyWrenchRef[client] = wrenchRef;
+				}
+				
 				TF2Attrib_SetByName(wrench, "Construction rate increased", constructRate);
+			}
+			else if (wrench != INVALID_ENT && g_iTeddyWrenchRef[client] == EntIndexToEntRef(wrench))
+			{
+				if (g_flTeddyBaseConstructRate[client] > 0.0)
+				{
+					TF2Attrib_SetByName(wrench, "Construction rate increased", g_flTeddyBaseConstructRate[client]);
+				}
+				else
+				{
+					TF2Attrib_RemoveByName(wrench, "Construction rate increased");
+				}
+				
+				g_iTeddyWrenchRef[client] = INVALID_ENT;
 			}
 			
 			if (wrench != INVALID_ENT)
@@ -933,6 +974,19 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 					TF2Attrib_SetByName(medigun, "healing mastery", healRateBonus);
 					TF2Attrib_SetByName(medigun, "overheal bonus", overhealBonus);
 				}
+				else if (g_bPlayerHadItem[client][item] && CanUseCollectorItem(client, item))
+				{
+					if (item == ItemMedic_BlightedBeak)
+					{
+						TF2Attrib_RemoveByName(medigun, "ubercharge rate bonus");
+						TF2Attrib_RemoveByName(medigun, "uber duration bonus");
+					}
+					else
+					{
+						TF2Attrib_RemoveByName(medigun, "healing mastery");
+						TF2Attrib_RemoveByName(medigun, "overheal bonus");
+					}
+				}
 			}
 		}
 		case ItemHeavy_ToughGuyToque:
@@ -948,6 +1002,11 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 						float revSpeed = CalcItemMod_Reciprocal(client, item, 1);
 						TF2Attrib_SetByName(minigun, "attack projectiles", count);
 						TF2Attrib_SetByName(minigun, "minigun spinup time decreased", revSpeed);
+					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(minigun, "attack projectiles");
+						TF2Attrib_RemoveByName(minigun, "minigun spinup time decreased");
 					}
 				}	
 			}
@@ -965,6 +1024,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 					{
 						TF2Attrib_SetByName(primary, "blast radius increased", value);
 					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(primary, "blast radius increased");
+					}
 				}
 				
 				if (secondary != INVALID_ENT)
@@ -972,6 +1035,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 					if (PlayerHasItem(client, item))
 					{
 						TF2Attrib_SetByName(secondary, "blast radius increased", value);
+					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(secondary, "blast radius increased");
 					}
 				}
 			}
@@ -1022,6 +1089,29 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 					}
 				}
 			}
+			else if (g_bPlayerHadItem[client][item])
+			{
+				TF2Attrib_RemoveByName(client, "deploy time decreased");
+				TFClassType class = TF2_GetPlayerClass(client);
+				if (class != TFClass_Medic && class != TFClass_DemoMan)
+				{
+					int primary = GetPlayerWeaponSlot(client, WeaponSlot_Primary);
+					int secondary = GetPlayerWeaponSlot(client, WeaponSlot_Secondary);
+					if (primary != INVALID_ENT)
+					{
+						TF2Attrib_RemoveByName(primary, "weapon spread bonus");
+					}
+					
+					if (secondary != INVALID_ENT)
+					{
+						TF2Attrib_RemoveByName(secondary, "weapon spread bonus");
+						if (GetEntProp(secondary, Prop_Send, "m_iItemDefinitionIndex") == 1179)
+						{
+							TF2Attrib_RemoveByName(secondary, "holster_anim_time");
+						}
+					}
+				}
+			}
 		}
 		case ItemSoldier_WarPig:
 		{
@@ -1049,6 +1139,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 						
 						TF2Attrib_SetByName(launcher, "Projectile speed increased HIDDEN", projSpeed);
 					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(launcher, "Projectile speed increased HIDDEN");
+					}
 				}
 			}
 		}
@@ -1065,6 +1159,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 						float projSpeed = 1.0 + CalcItemMod(client, item, 0);
 						TF2Attrib_SetByName(primary, "Projectile speed increased HIDDEN", projSpeed);
 					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(primary, "Projectile speed increased HIDDEN");
+					}
 				}
 				
 				if (secondary != INVALID_ENT)
@@ -1080,6 +1178,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 						
 						TF2Attrib_SetByName(secondary, "stickybomb charge rate", chargeRate);
 					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(secondary, "stickybomb charge rate");
+					}
 				}
 			}
 		}
@@ -1090,6 +1192,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 				if (PlayerHasItem(client, item))
 				{
 					TF2Attrib_SetByName(client, "engy dispenser radius increased", 1.0 + CalcItemMod(client, item, 1));
+				}
+				else if (g_bPlayerHadItem[client][item])
+				{
+					TF2Attrib_RemoveByName(client, "engy dispenser radius increased");
 				}
 			}
 		}
@@ -1107,6 +1213,12 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 						TF2Attrib_SetByName(primary, "damage bonus HIDDEN", 1.0+CalcItemMod(client, item, 2));
 						TF2Attrib_SetByName(primary, "airblast pushback scale", 1.0+CalcItemMod(client, ItemPyro_BrigadeHelm, 3));
 					}
+					else if (g_bPlayerHadItem[client][item])
+					{
+						TF2Attrib_RemoveByName(primary, "flame_spread_degree");
+						TF2Attrib_RemoveByName(primary, "damage bonus HIDDEN");
+						TF2Attrib_RemoveByName(primary, "airblast pushback scale");
+					}
 				}
 			}
 		}
@@ -1119,6 +1231,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 				if (PlayerHasItem(client, item) && CanUseCollectorItem(client, item))
 				{
 					TF2Attrib_SetByName(watch, "mult decloak rate", 1.0-fmin(0.99, CalcItemMod(client, item, 1)));
+				}
+				else if (g_bPlayerHadItem[client][item] && CanUseCollectorItem(client, item))
+				{
+					TF2Attrib_RemoveByName(watch, "mult decloak rate");
 				}
 			}
 		}
@@ -1144,6 +1260,21 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 					
 					UpdatePlayerReloadRate(client);
 				}
+				else if (g_bPlayerHadItem[client][item] && CanUseCollectorItem(client, item))
+				{
+					char classname[64];
+					GetEntityClassname(rifle, classname, sizeof(classname));
+					if (strcmp2(classname, "tf_weapon_compound_bow"))
+					{
+						TF2Attrib_RemoveByName(rifle, "faster reload rate");
+					}
+					else
+					{
+						TF2Attrib_RemoveByName(rifle, "SRifle Charge rate increased");
+					}
+					
+					UpdatePlayerReloadRate(client);
+				}
 			}
 		}
 		
@@ -1156,6 +1287,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 				{
 					TF2Attrib_SetByName(primary, "bullets per shot bonus", 1.0+CalcItemMod(client, ItemScout_FedFedora, 0));
 				}
+				else if (g_bPlayerHadItem[client][item] && CanUseCollectorItem(client, item))
+				{
+					TF2Attrib_RemoveByName(primary, "bullets per shot bonus");
+				}
 			}
 		}
 		
@@ -1164,6 +1299,10 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 			if (PlayerHasItem(client, item))
 			{
 				TF2Attrib_SetByName(client, "mod_air_control_blast_jump", 1.0+CalcItemMod(client, item, 2));
+			}
+			else if (g_bPlayerHadItem[client][item])
+			{
+				TF2Attrib_RemoveByName(client, "mod_air_control_blast_jump");
 			}
 		}
 	}
@@ -1196,6 +1335,8 @@ void UpdatePlayerItem(int client, int item, bool updateStats=true)
 	{
 		EquipItemAsWearable(client, item);
 	}
+	
+	g_bPlayerHadItem[client][item] = PlayerHasItem(client, item);
 }
 
 void DoItemKillEffects(int attacker, int inflictor, int victim, int damageType=DMG_GENERIC, CritType critType=CritType_None, int assister=INVALID_ENT, int damageCustom=0)
@@ -1269,6 +1410,8 @@ void DoItemKillEffects(int attacker, int inflictor, int victim, int damageType=D
 				TF2_MakeBleed(i, attacker, GetItemMod(Item_Executioner, 3));
 			}
 		}
+		
+		MakeNpcsBleedInRadius(attacker, victimPos, radius, GetItemMod(Item_Executioner, 3));
 	}
 	
 	if (PlayerHasItem(attacker, Item_BedouinBandana))
@@ -1508,7 +1651,7 @@ void DoItemKillEffects(int attacker, int inflictor, int victim, int damageType=D
 			pillarOfHatsOwner = assister;
 		}
 		
-		if (IsValidClient(pillarOfHatsOwner) && g_iMetalItemsDropped[pillarOfHatsOwner] < CalcItemModInt(pillarOfHatsOwner, Item_PillarOfHats, 4))
+		if (IsValidClient(pillarOfHatsOwner) && g_iMetalItemsDropped[pillarOfHatsOwner] < RoundToFloor(GetItemMod(Item_PillarOfHats, 3) + CalcItemMod(pillarOfHatsOwner, Item_PillarOfHats, 4, -1)))
 		{
 			float scrapChance = CalcItemMod(pillarOfHatsOwner, Item_PillarOfHats, 0);
 			float recChance = CalcItemMod(pillarOfHatsOwner, Item_PillarOfHats, 1);

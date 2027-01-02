@@ -570,6 +570,7 @@ public const char g_szTeddyBearSounds[][] =
 #include "rf2/npc/npc_robot_butler.sp"
 #include "rf2/npc/npc_false_providence.sp"
 #include "rf2/npc/npc_major_shocks.sp"
+#include "rf2/npc/npc_bleed.sp"
 #include "rf2/customents/major_shocks_uber_generator.sp"
 #include "rf2/customents/providence_shield_crystal.sp"
 
@@ -1879,6 +1880,8 @@ public void OnClientDisconnect(int client)
 				FindConVar("tf_bot_join_after_player").SetBool(false);
 			}
 		}
+		
+		DataBase_OnDisconnected(client);
 	}
 	else if (!IsFakeClient(client))
 	{
@@ -3597,7 +3600,7 @@ public void RF_TeleporterThink(int building)
 		RunScriptCode(building, "if(self != null && self.IsValid())local body=self.FindBodygroupByName(`teleporter_direction`);self.SetBodygroup(body, 0)");
 	}
 	
-	RequestFrame(RF_TeleporterThink, building);
+	RequestFrame(RF_TeleporterThink, EntIndexToEntRef(building));
 }
 
 public void Timer_SpawnEnemyTeleporter(Handle timer, DataPack pack)
@@ -3612,6 +3615,7 @@ public void Timer_SpawnEnemyTeleporter(Handle timer, DataPack pack)
 	{
 		g_iPlayerEnemySpawnType[client] = -1;
 		g_iPlayerBossSpawnType[client] = -1;
+		g_bPlayerInSpawnQueue[client] = false;
 		return;
 	}
 
@@ -4774,6 +4778,8 @@ public Action Timer_PlayerTimer(Handle timer)
 		PrintCenterTextAll("%t", "ServerRestart");
 	}
 	
+	NpcBleed_Think();
+	
 	int maxHealth, health, healAmount, weapon, ammoType;
 	int sentry = INVALID_ENT;
 	int team, index;
@@ -5231,7 +5237,7 @@ public Action Timer_PlayerTimer(Handle timer)
 			if (g_flPlayerEquipmentItemCooldown[i] > 0.0)
 			{
 				g_bPlayerEquipmentCooldownActive[i] = true;
-				CreateTimer(0.1, Timer_EquipmentCooldown, i, TIMER_REPEAT|TIMER_FLAG_NO_MAPCHANGE);
+				CreateTimer(0.1, Timer_EquipmentCooldown, GetClientUserId(i), TIMER_REPEAT|TIMER_FLAG_NO_MAPCHANGE);
 			}
 		}
 		else if (g_flPlayerEquipmentItemCooldown[i] <= 0.0)
@@ -5685,7 +5691,6 @@ public void Hook_PreThink(int client)
 	if (IsInspectButtonPressed(client))
 	{
 		int target = INVALID_ENT;
-		if (IsPlayerAlive(client))
 		if (IsPlayerAlive(client))
 		{
 			target = GetClientAimTarget(client);
@@ -7143,6 +7148,7 @@ public Action Hook_OnTraceAttack(int victim, int &attacker, int &inflictor, floa
 		if (npc.IsValid() && hitGroup == 1 && damageType & DMG_USE_HITLOCATIONS && npc.CanBeHeadshot)
 		{
 			damageType |= DMG_CRIT;
+			NpcBleed_OnHeadshot(attacker, victim);
 			return Plugin_Changed;
 		}
 	}
@@ -7174,6 +7180,19 @@ public Action Hook_PlayerEndTouch(int entity, int other)
 	return Plugin_Continue;
 }
 
+bool IsAttackerBehindVictim(int attacker, int victim)
+{
+	float attackerPos[3], victimPos[3], toVictim[3], angles[3], fwd[3];
+	GetClientAbsOrigin(attacker, attackerPos);
+	GetClientAbsOrigin(victim, victimPos);
+	SubtractVectors(victimPos, attackerPos, toVictim);
+	toVictim[2] = 0.0;
+	NormalizeVector(toVictim, toVictim);
+	GetClientEyeAngles(victim, angles);
+	GetAngleVectors(angles, fwd, NULL_VECTOR, NULL_VECTOR);
+	return GetVectorDotProduct(toVictim, fwd) > 0.7071;
+}
+
 public Action Hook_OnTakeDamage(int victim, int &attacker, int &inflictor, float &damage, int &damageType, int &weapon,
 	float damageForce[3], float damagePosition[3], int damageCustom)
 {
@@ -7200,9 +7219,10 @@ public Action Hook_OnTakeDamage(int victim, int &attacker, int &inflictor, float
 			}
 		}
 		
-		if (IsValidClient(attacker) && validWeapon && damageType & DMG_CRIT|DMG_MELEE && !IsTauntCustomDamageType(damageCustom) && !IsBoss(victim))
+		if (IsValidClient(attacker) && validWeapon && (damageType & DMG_MELEE) && !IsTauntCustomDamageType(damageCustom) && !IsBoss(victim))
 		{
-			if (GetEntProp(weapon, Prop_Send, "m_iItemDefinitionIndex") == 656)
+			if (GetEntProp(weapon, Prop_Send, "m_iItemDefinitionIndex") == 656
+				&& ((damageType & DMG_CRIT) || IsAttackerBehindVictim(attacker, victim)))
 			{
 				if (!TF2_IsPlayerInCondition(victim, TFCond_Taunting))
 				{
@@ -7465,7 +7485,7 @@ public Action TF2_OnTakeDamageModifyRules(int victim, int &attacker, int &inflic
 		case TF_CUSTOM_BLEEDING:
 		{
 			proc *= 0.0;
-			if (!selfDamage)
+			if (!selfDamage && victimIsClient)
 			{
 				float bonus = 1.0;
 				bonus += CalcItemMod(attacker, Item_Antlers, 2);
@@ -8642,6 +8662,11 @@ const float damageForce[3], const float damagePosition[3], int damageCustom)
 			pack.WriteCell(RoundToFloor(damage));
 			RequestFrame(RF_WidowmakerAmmo, pack);
 		}
+	}
+	
+	if (attackerIsClient && !victimIsClient && !selfDamage && damageCustom != TF_CUSTOM_BLEEDING && CanNpcBleed(victim))
+	{
+		NpcBleed_OnDamaged(victim, attacker, inflictor, weapon, validWeapon, damageType, proc);
 	}
 	
 	if (attackerIsClient)

@@ -65,6 +65,13 @@ static void OnCollide(RF2_Projectile_Shuriken shuriken, int other)
 			
 		TF2_MakeBleed(other, shuriken.Owner, GetItemMod(ItemStrange_LegendaryLid, 1));
 	}
+	else if (CanNpcBleed(other))
+	{
+		if (IsNpcBleeding(other))
+			damageType |= DMG_CRIT;
+		
+		MakeNpcBleed(other, shuriken.Owner, GetItemMod(ItemStrange_LegendaryLid, 1));
+	}
 	
 	RF_TakeDamage(other, shuriken.index, shuriken.Owner, shuriken.Damage, damageType, GetEntItemProc(shuriken.index));
 }

@@ -50,13 +50,13 @@ stock void TriggerAchievement(int client, int achievement)
 	int progress = GetAchievementProgress(client, achievement);
 	int cap = GetAchievementGoal(achievement);
 	progress++;
+	progress = imin(progress, cap);
+	g_Achievement[client][achievement] = progress;
 	if (progress >= cap)
 	{
 		OnAchievementUnlocked(client, achievement);
 	}
 	
-	progress = imin(progress, cap);
-	g_Achievement[client][achievement] = progress;
 	UpdateSQLAchievement(client, achievement, progress);
 	FireAchievementProgress(client, achievement);
 }
@@ -70,10 +70,11 @@ void SetAchievementProgress(int client, int achievement, int progress, bool upda
 
 	int cap = GetAchievementGoal(achievement);
 	progress = imin(progress, cap);
+	bool wasUnlocked = IsAchievementUnlocked(client, achievement);
 	g_Achievement[client][achievement] = progress;
 	FireAchievementProgress(client, achievement);
 
-	if (IsAchievementUnlocked(client, achievement))
+	if (wasUnlocked && IsAchievementUnlocked(client, achievement))
 	{
 		return;
 	}
